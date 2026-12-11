@@ -67,6 +67,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -759,9 +760,14 @@ public class MainActivity extends PluginManager
                         initialBtStateEnabled = mBluetoothAdapter.isEnabled();
                         if (!initialBtStateEnabled)
                         {
-                            // request to enable bluetooth
-                            Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
-                            startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
+                            // request to enable bluetooth (inline check for Android 12+ Lint)
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                                    || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                                            == PackageManager.PERMISSION_GRANTED)
+                            {
+                                Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
+                                startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
+                            }
                         }
                         else
                         {
@@ -971,8 +977,20 @@ public class MainActivity extends PluginManager
         // if bluetooth adapter was switched OFF before ...
         if (mBluetoothAdapter != null && !initialBtStateEnabled)
         {
-            // ... turn it OFF again
-            mBluetoothAdapter.disable();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                    || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                            == PackageManager.PERMISSION_GRANTED)
+            {
+                try
+                {
+                    // ... turn it OFF again
+                    mBluetoothAdapter.disable();
+                }
+                catch (SecurityException ex)
+                {
+                    log.log(Level.WARNING, "Unable to disable Bluetooth adapter", ex);
+                }
+            }
         }
 
         log.info(String.format("%s %s finished",
@@ -2193,8 +2211,13 @@ public class MainActivity extends PluginManager
                             }
                             else if (!mBluetoothAdapter.isEnabled())
                             {
-                                Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
-                                startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                                        || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                                                == PackageManager.PERMISSION_GRANTED)
+                                {
+                                    Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
+                                    startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
+                                }
                                 mode = MODE.OFFLINE;
                             } else
                             {
@@ -2234,8 +2257,13 @@ public class MainActivity extends PluginManager
                             }
                             else if (!mBluetoothAdapter.isEnabled())
                             {
-                                Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
-                                startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                                        || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                                                == PackageManager.PERMISSION_GRANTED)
+                                {
+                                    Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
+                                    startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
+                                }
                                 mode = MODE.OFFLINE;
                             } else
                             {

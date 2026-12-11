@@ -1,7 +1,6 @@
 package com.fr3ts0n.ecu.gui.androbd;
 
 import android.Manifest;
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.location.Location;
@@ -10,7 +9,7 @@ import android.location.LocationManager;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
-import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import java.util.Locale;
 import java.util.logging.Level;
@@ -104,20 +103,23 @@ public class NativeGpsProvider implements LocationListener
 
     public static boolean hasLocationPermission(Context context)
     {
-        return ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED
-                || ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+                || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    @SuppressLint("MissingPermission")
     public boolean start()
     {
         if (running)
         {
             return true;
         }
-        if (locationManager == null || !hasLocationPermission(context))
+        boolean hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        if (locationManager == null || (!hasFine && !hasCoarse))
         {
             log.warning("Cannot start NativeGpsProvider: missing LocationManager or permission");
             return false;
@@ -126,7 +128,7 @@ public class NativeGpsProvider implements LocationListener
         boolean registered = false;
         try
         {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
+            if (hasFine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER))
             {
                 locationManager.requestLocationUpdates(
                         LocationManager.GPS_PROVIDER,
@@ -136,7 +138,7 @@ public class NativeGpsProvider implements LocationListener
                 registered = true;
             }
         }
-        catch (Exception ex)
+        catch (SecurityException | IllegalArgumentException ex)
         {
             log.log(Level.WARNING, "GPS_PROVIDER registration failed", ex);
         }
@@ -153,12 +155,12 @@ public class NativeGpsProvider implements LocationListener
                 registered = true;
             }
         }
-        catch (Exception ex)
+        catch (SecurityException | IllegalArgumentException ex)
         {
             log.log(Level.WARNING, "NETWORK_PROVIDER registration failed", ex);
         }
 
-        if (!registered)
+        if (!registered && hasFine)
         {
             // Still try requesting GPS_PROVIDER so updates begin as soon as user turns GPS on
             try
@@ -170,7 +172,7 @@ public class NativeGpsProvider implements LocationListener
                         this);
                 registered = true;
             }
-            catch (Exception ex)
+            catch (SecurityException | IllegalArgumentException ex)
             {
                 log.log(Level.WARNING, "Fallback GPS_PROVIDER registration failed", ex);
             }
@@ -186,7 +188,9 @@ public class NativeGpsProvider implements LocationListener
             // Emit last known location immediately if available
             try
             {
-                Location last = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                Location last = hasFine
+                        ? locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                        : null;
                 if (last == null)
                 {
                     last = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
@@ -196,7 +200,7 @@ public class NativeGpsProvider implements LocationListener
                     emitLocationValues(last, false);
                 }
             }
-            catch (Exception ignored)
+            catch (SecurityException | IllegalArgumentException ignored)
             {
                 // ignore
             }
