@@ -288,4 +288,18 @@
     <string name="maint_backup_exported_to">Respaldo guardado en %1$s</string>
     <string name="maint_backup_imported">Se restauraron %1$d ítem(s) de mantenimiento</string>
     <string name="maint_backup_error">No se pudo procesar el archivo de respaldo</string>
+
+    <!-- GPS integrado nativo -->
+    <string name="gps_enabled_title">Usar GPS integrado</string>
+    <string name="gps_enabled_summary">Leer velocidad, altitud y distancia real por GPS para datos en vivo, CSV y mantenimiento</string>
+    <string name="gps_toggle_short">GPS</string>
+    <string name="gps_started">GPS integrado activo</string>
+    <string name="gps_permission_denied">Se requiere permiso de ubicación para usar el GPS integrado</string>
+    <string name="gps_field_speed">Velocidad GPS</string>
+    <string name="gps_field_altitude">Altitud GPS</string>
+    <string name="gps_field_distance">Distancia GPS</string>
+    <string name="gps_field_bearing">Rumbo GPS</string>
+    <string name="gps_field_latitude">Latitud GPS</string>
+    <string name="gps_field_longitude">Longitud GPS</string>
+    <string name="maint_odometer_source_gps">GPS integrado: +%.2f km</string>
 </resources>

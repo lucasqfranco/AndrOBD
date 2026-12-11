@@ -96,47 +96,62 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Profile Selector: All / Petrol (Nafta) / CNG (GNC) -->
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/chip_group_profile"
+    <!-- Profile Selector: All / Petrol (Nafta) / CNG (GNC) + Integrated GPS Toggle -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
-        app:selectionRequired="true"
-        app:singleLine="true"
-        app:singleSelection="true">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_profile_all"
-            style="@style/Widget.Material3.Chip.Filter"
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chip_group_profile"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_profile_all"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/dash_profile_all"
+                app:checkedIconVisible="false"
+                app:textEndPadding="8dp"
+                app:textStartPadding="8dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_profile_petrol"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dash_profile_petrol"
+                app:checkedIconVisible="false"
+                app:textEndPadding="8dp"
+                app:textStartPadding="8dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_profile_cng"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dash_profile_cng"
+                app:checkedIconVisible="false"
+                app:textEndPadding="8dp"
+                app:textStartPadding="8dp" />
+        </com.google.android.material.chip.ChipGroup>
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_dash_gps"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="@string/dash_profile_all"
-            app:checkedIconVisible="false"
-            app:textEndPadding="8dp"
-            app:textStartPadding="8dp" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_profile_petrol"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/dash_profile_petrol"
-            app:checkedIconVisible="false"
-            app:textEndPadding="8dp"
-            app:textStartPadding="8dp" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_profile_cng"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/dash_profile_cng"
-            app:checkedIconVisible="false"
-            app:textEndPadding="8dp"
-            app:textStartPadding="8dp" />
-    </com.google.android.material.chip.ChipGroup>
+            android:layout_marginStart="6dp"
+            android:text="@string/gps_toggle_short" />
+    </LinearLayout>
 
     <!-- Live Critical PIDs Grid -->
     <androidx.recyclerview.widget.RecyclerView

@@ -26,6 +26,7 @@ public class ObdPidMapper
     {
         MANUAL,
         ECU_PID,
+        GPS,
         SPEED_ESTIMATED
     }
 
@@ -51,6 +52,7 @@ public class ObdPidMapper
 
     private long lastSpeedSampleMs = 0L;
     private double sessionEstimatedKm = 0.0;
+    private double sessionGpsKm = 0.0;
     private OdometerSource lastOdometerSource = OdometerSource.MANUAL;
 
     public double getSessionEstimatedKm()
@@ -58,15 +60,30 @@ public class ObdPidMapper
         return sessionEstimatedKm;
     }
 
+    public double getSessionGpsKm()
+    {
+        return sessionGpsKm;
+    }
+
     public OdometerSource getLastOdometerSource()
     {
         return lastOdometerSource;
+    }
+
+    public void recordGpsDistance(double deltaKm)
+    {
+        if (deltaKm > 0.0 && !Double.isNaN(deltaKm) && !Double.isInfinite(deltaKm))
+        {
+            sessionGpsKm += deltaKm;
+            lastOdometerSource = OdometerSource.GPS;
+        }
     }
 
     public void resetSessionTracking()
     {
         lastSpeedSampleMs = 0L;
         sessionEstimatedKm = 0.0;
+        sessionGpsKm = 0.0;
     }
 
     /**
@@ -76,6 +93,20 @@ public class ObdPidMapper
             Context context,
             PvList pidPvs,
             FuelProfile profile)
+    {
+        return buildDashboardCards(context, pidPvs, null, profile, false);
+    }
+
+    /**
+     * Builds the list of critical dashboard cards for the selected profile, appending
+     * integrated GPS telemetry cards when GPS is active.
+     */
+    public List<DashboardCardItem> buildDashboardCards(
+            Context context,
+            PvList pidPvs,
+            PvList pluginPvs,
+            FuelProfile profile,
+            boolean gpsActive)
     {
         List<DashboardCardItem> cards = new ArrayList<>();
 
@@ -198,7 +229,39 @@ public class ObdPidMapper
             cards.add(ltft);
         }
 
+        if (gpsActive && pluginPvs != null)
+        {
+            cards.add(createCard(
+                    "gps_speed",
+                    context.getString(R.string.gps_field_speed),
+                    findPluginPv(pluginPvs, NativeGpsProvider.GpsField.GPS_SPEED.name()),
+                    "km/h",
+                    false,
+                    "GPS"));
+            cards.add(createCard(
+                    "gps_altitude",
+                    context.getString(R.string.gps_field_altitude),
+                    findPluginPv(pluginPvs, NativeGpsProvider.GpsField.GPS_ALTITUDE.name()),
+                    "m",
+                    false,
+                    "GPS"));
+            cards.add(createCard(
+                    "gps_distance",
+                    context.getString(R.string.gps_field_distance),
+                    findPluginPv(pluginPvs, NativeGpsProvider.GpsField.GPS_DISTANCE.name()),
+                    "km",
+                    false,
+                    "GPS"));
+        }
+
         return cards;
+    }
+
+    private EcuDataPv findPluginPv(PvList pluginPvs, String mnemonic)
+    {
+        if (pluginPvs == null || mnemonic == null) return null;
+        Object obj = pluginPvs.get(mnemonic);
+        return (obj instanceof EcuDataPv) ? (EcuDataPv) obj : null;
     }
 
     /**
@@ -210,7 +273,8 @@ public class ObdPidMapper
     public boolean updateOdometerFromTelemetry(
             PvList pidPvs,
             MaintenanceRepository repository,
-            long nowMillis)
+            long nowMillis,
+            boolean gpsActive)
     {
         if (pidPvs == null || repository == null)
         {
@@ -225,6 +289,13 @@ public class ObdPidMapper
             lastOdometerSource = OdometerSource.ECU_PID;
             lastSpeedSampleMs = nowMillis;
             return repository.updateOdometerFromEcu(ecuOdo);
+        }
+
+        // If native GPS is actively measuring real distance, skip OBD speed integration
+        if (gpsActive)
+        {
+            lastSpeedSampleMs = nowMillis;
+            return false;
         }
 
         // 2. Fallback: integrate Vehicle Speed (PID 0x0D)

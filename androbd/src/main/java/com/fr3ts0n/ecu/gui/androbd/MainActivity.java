@@ -56,6 +56,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
+import android.widget.CompoundButton;
 import android.widget.ListView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -75,6 +76,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.navigation.NavigationBarView;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -190,6 +192,7 @@ public class MainActivity extends PluginManager
     private static final int REQUEST_NOTIFICATIONS = 9;
     private static final int REQUEST_EXPORT_MAINT_BACKUP = 10;
     private static final int REQUEST_IMPORT_MAINT_BACKUP = 11;
+    private static final int REQUEST_GPS_PERMISSIONS = 12;
     /**
      * app exit parameters
      */
@@ -308,6 +311,7 @@ public class MainActivity extends PluginManager
     private View mContainerMaintenance;
     private int mActiveTabId = R.id.tab_dashboard;
     private boolean mInPluginManagerView = false;
+    private boolean mPendingBtConnectAfterPermission = false;
     private TextView mTvDashConnTitle;
     private TextView mTvDashConnSubtitle;
     private MaterialButton mBtnDashQuickAction;
@@ -323,6 +327,9 @@ public class MainActivity extends PluginManager
     private TextView mTvMaintOdoValue;
     private TextView mTvMaintOdoSource;
     private TextView mTvMaintSummary;
+    private NativeGpsProvider mGpsProvider;
+    private MaterialSwitch mSwitchDashGps;
+    private boolean mUpdatingGpsSwitch = false;
     /**
      * current data view mode
      */
@@ -475,10 +482,12 @@ public class MainActivity extends PluginManager
                         if (mPidMapper != null && mMaintenanceRepo != null
                                 && (getMode() == MODE.ONLINE || getMode() == MODE.DEMO))
                         {
+                            boolean gpsActive = (mGpsProvider != null && mGpsProvider.isRunning());
                             odoUpdated = mPidMapper.updateOdometerFromTelemetry(
                                     ObdProt.PidPvs,
                                     mMaintenanceRepo,
-                                    System.currentTimeMillis());
+                                    System.currentTimeMillis(),
+                                    gpsActive);
                         }
                         if (mActiveTabId == R.id.tab_dashboard)
                         {
@@ -739,27 +748,7 @@ public class MainActivity extends PluginManager
                     mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
                     log.fine("Adapter: " + mBluetoothAdapter);
 
-                    // Collect missing BT/location permissions and request them all at once
-                    ArrayList<String> missingPermissions = new ArrayList<>();
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        // API 31+: new Bluetooth permissions replace location for scanning
-                        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
-                            log.warning("permission.BLUETOOTH_SCAN missing");
-                            missingPermissions.add(Manifest.permission.BLUETOOTH_SCAN);
-                        }
-                        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                            log.warning("permission.BLUETOOTH_CONNECT missing");
-                            missingPermissions.add(Manifest.permission.BLUETOOTH_CONNECT);
-                        }
-                    } else {
-                        // API 23-30: location permission required for BT/BLE scan
-                        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                            log.warning("permission.ACCESS_FINE_LOCATION missing");
-                            missingPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION);
-                        }
-                    }
-                    if (!missingPermissions.isEmpty()) {
-                        ActivityCompat.requestPermissions(this, missingPermissions.toArray(new String[0]), REQUEST_BT_PERMISSIONS);
+                    if (!ensureBluetoothPermissions(false)) {
                         return;
                     }
 
@@ -822,17 +811,90 @@ public class MainActivity extends PluginManager
     {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_BT_PERMISSIONS) {
-            boolean allGranted = true;
+            boolean allGranted = grantResults.length > 0;
             for (int result : grantResults) {
                 if (result != PackageManager.PERMISSION_GRANTED) {
                     allGranted = false;
                     break;
                 }
             }
+            boolean shouldConnectNow = mPendingBtConnectAfterPermission;
+            mPendingBtConnectAfterPermission = false;
             if (allGranted) {
-                initSelectedMode();
+                if (shouldConnectNow) {
+                    setMode(MODE.ONLINE);
+                } else {
+                    initSelectedMode();
+                }
             }
         }
+        else if (requestCode == REQUEST_GPS_PERMISSIONS)
+        {
+            boolean granted = false;
+            for (int result : grantResults)
+            {
+                if (result == PackageManager.PERMISSION_GRANTED)
+                {
+                    granted = true;
+                    break;
+                }
+            }
+            if (granted)
+            {
+                applyGpsEnabled(true);
+            }
+            else
+            {
+                applyGpsEnabled(false);
+                Toast.makeText(this, R.string.gps_permission_denied, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    /**
+     * Checks and requests runtime Bluetooth permissions (BLUETOOTH_SCAN & BLUETOOTH_CONNECT on
+     * Android 12+ / API 31+, ACCESS_FINE_LOCATION on API 23-30) before scanning or connecting.
+     *
+     * @param connectAfterGrant if true, retries setMode(MODE.ONLINE) immediately once granted
+     * @return true if all required permissions are already granted
+     */
+    private boolean ensureBluetoothPermissions(boolean connectAfterGrant)
+    {
+        ArrayList<String> missingPermissions = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN)
+                    != PackageManager.PERMISSION_GRANTED)
+            {
+                log.warning("permission.BLUETOOTH_SCAN missing");
+                missingPermissions.add(Manifest.permission.BLUETOOTH_SCAN);
+            }
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                    != PackageManager.PERMISSION_GRANTED)
+            {
+                log.warning("permission.BLUETOOTH_CONNECT missing");
+                missingPermissions.add(Manifest.permission.BLUETOOTH_CONNECT);
+            }
+        }
+        else
+        {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                    != PackageManager.PERMISSION_GRANTED)
+            {
+                log.warning("permission.ACCESS_FINE_LOCATION missing");
+                missingPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            }
+        }
+        if (!missingPermissions.isEmpty())
+        {
+            mPendingBtConnectAfterPermission = connectAfterGrant;
+            ActivityCompat.requestPermissions(
+                    this,
+                    missingPermissions.toArray(new String[0]),
+                    REQUEST_BT_PERMISSIONS);
+            return false;
+        }
+        return true;
     }
 
     @Override protected void onPause()
@@ -923,6 +985,12 @@ public class MainActivity extends PluginManager
 
         // Shut down the background executor
         executor.shutdown();
+
+        // Stop integrated GPS provider if running
+        if (mGpsProvider != null)
+        {
+            mGpsProvider.stop();
+        }
 
         // Persist any pending estimated distance before shutdown
         if (mMaintenanceRepo != null)
@@ -1329,12 +1397,34 @@ public class MainActivity extends PluginManager
             applyThemeMode(true);
         }
 
+        // integrated native GPS toggle
+        if (NativeGpsProvider.PREF_GPS_ENABLED.equals(key))
+        {
+            boolean wantGps = prefs.getBoolean(NativeGpsProvider.PREF_GPS_ENABLED, false);
+            requestOrApplyGpsEnabled(wantGps);
+        }
+
         // set default comm medium
         if (key == null || SettingsActivity.KEY_COMM_MEDIUM.equals(key))
         {
+            CommService.MEDIUM prevMedium = CommService.medium;
             CommService.medium =
                     CommService.MEDIUM.values()[
                             getPrefsInt(SettingsActivity.KEY_COMM_MEDIUM, 0)];
+            if (key != null && prevMedium != CommService.medium)
+            {
+                if (mCommService != null)
+                {
+                    mCommService.stop();
+                }
+                stopDemoService();
+                setMode(MODE.OFFLINE);
+                if (CommService.medium == CommService.MEDIUM.BLUETOOTH
+                        || CommService.medium == CommService.MEDIUM.BLE)
+                {
+                    mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+                }
+            }
         }
 
         // enable/disable ELM adaptive timing
@@ -2072,7 +2162,11 @@ public class MainActivity extends PluginManager
             switch (mode)
             {
                 case OFFLINE:
-                    // Mode handled by updateMenuVisibility()
+                    // Reset protocol/live data so stale or Demo values do not remain on Dashboard
+                    CommService.elm.setService(ObdProt.OBD_SVC_NONE, false);
+                    obdService = ObdProt.OBD_SVC_NONE;
+                    mConnectedDeviceName = null;
+                    ObdProt.PidPvs.clear();
                     break;
 
                 case ONLINE:
@@ -2083,9 +2177,24 @@ public class MainActivity extends PluginManager
                             break;
 
                         case BLUETOOTH:
-                            if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled())
+                            if (!ensureBluetoothPermissions(true))
+                            {
+                                mode = MODE.OFFLINE;
+                                break;
+                            }
+                            if (mBluetoothAdapter == null)
+                            {
+                                mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+                            }
+                            if (mBluetoothAdapter == null)
                             {
                                 Toast.makeText(this, getString(R.string.none_found), Toast.LENGTH_SHORT).show();
+                                mode = MODE.OFFLINE;
+                            }
+                            else if (!mBluetoothAdapter.isEnabled())
+                            {
+                                Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
+                                startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
                                 mode = MODE.OFFLINE;
                             } else
                             {
@@ -2109,9 +2218,24 @@ public class MainActivity extends PluginManager
                             break;
 
                         case BLE:
-                            if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled())
+                            if (!ensureBluetoothPermissions(true))
+                            {
+                                mode = MODE.OFFLINE;
+                                break;
+                            }
+                            if (mBluetoothAdapter == null)
+                            {
+                                mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+                            }
+                            if (mBluetoothAdapter == null)
                             {
                                 Toast.makeText(this, getString(R.string.none_found), Toast.LENGTH_SHORT).show();
+                                mode = MODE.OFFLINE;
+                            }
+                            else if (!mBluetoothAdapter.isEnabled())
+                            {
+                                Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
+                                startActivityForResult(enableIntent, REQUEST_ENABLE_BT);
                                 mode = MODE.OFFLINE;
                             } else
                             {
@@ -2124,7 +2248,7 @@ public class MainActivity extends PluginManager
                                     connectBleDevice(address, prefs.getBoolean("bt_secure_connection", false));
                                 } else
                                 {
-                                    // ... otherwise launch the BtDeviceListActivity to see devices and do scan
+                                    // ... otherwise launch the BleDeviceListActivity to see devices and do scan
                                     Intent serverIntent = new Intent(this, BleDeviceListActivity.class);
                                     startActivityForResult(serverIntent,
                                             prefs.getBoolean("bt_secure_connection", false)
@@ -2160,8 +2284,10 @@ public class MainActivity extends PluginManager
             this.mode = mode;
             setStatus(mode.toString());
 
-            // Update menu visibility after mode change
+            // Update menu visibility and dashboard UI after mode change
             updateMenuVisibility();
+            updateDashboardConnectionStatus();
+            refreshDashboardUi();
         }
     }
 
@@ -2328,9 +2454,10 @@ public class MainActivity extends PluginManager
      */
     private void stopDemoService()
     {
-        if (getMode() == MODE.DEMO)
+        if (getMode() == MODE.DEMO || ElmProt.runDemo)
         {
             ElmProt.runDemo = false;
+            CommService.elm.setService(ObdProt.OBD_SVC_NONE, false);
             Toast.makeText(this, getString(R.string.demo_stopped), Toast.LENGTH_SHORT).show();
         }
     }
@@ -2759,9 +2886,11 @@ public class MainActivity extends PluginManager
         {
             mMaintenanceRepo.flushPendingChanges();
         }
+        stopDemoService();
         // handle further initialisations
         setMode(MODE.OFFLINE);
         updateDashboardConnectionStatus();
+        refreshDashboardUi();
     }
 
     /**
@@ -3097,6 +3226,57 @@ public class MainActivity extends PluginManager
             }
         });
 
+        // Integrated native GPS provider + quick toggle switch on Dashboard
+        mGpsProvider = new NativeGpsProvider(this, new NativeGpsProvider.Callback()
+        {
+            @Override
+            public void onGpsDataList(String csvHeader)
+            {
+                onDataListUpdate(csvHeader);
+            }
+
+            @Override
+            public void onGpsDataUpdate(String mnemonic, String value)
+            {
+                onDataUpdate(mnemonic, value);
+                if (mActiveTabId == R.id.tab_dashboard)
+                {
+                    refreshDashboardUi();
+                }
+            }
+
+            @Override
+            public void onGpsDistanceDelta(double deltaKm, double totalSessionKm)
+            {
+                if (mMaintenanceRepo != null)
+                {
+                    mMaintenanceRepo.addEstimatedDistanceKm(deltaKm);
+                }
+                if (mPidMapper != null)
+                {
+                    mPidMapper.recordGpsDistance(deltaKm);
+                }
+                if (mActiveTabId == R.id.tab_maintenance)
+                {
+                    refreshMaintenanceUi();
+                }
+            }
+        });
+
+        mSwitchDashGps = mMainRootView.findViewById(R.id.switch_dash_gps);
+        if (mSwitchDashGps != null)
+        {
+            mSwitchDashGps.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener()
+            {
+                @Override
+                public void onCheckedChanged(CompoundButton buttonView, boolean isChecked)
+                {
+                    if (mUpdatingGpsSwitch) return;
+                    requestOrApplyGpsEnabled(isChecked);
+                }
+            });
+        }
+
         RecyclerView rvDashboard = mMainRootView.findViewById(R.id.rv_dashboard_cards);
         rvDashboard.setLayoutManager(new GridLayoutManager(this, 2));
         mDashboardAdapter = new DashboardAdapter(this);
@@ -3295,6 +3475,73 @@ public class MainActivity extends PluginManager
         refreshMaintenanceUi();
         updateMaintenanceAlertBanner(false);
         selectTab(R.id.tab_dashboard);
+
+        // Restore integrated GPS state if previously enabled and permission is granted
+        if (prefs.getBoolean(NativeGpsProvider.PREF_GPS_ENABLED, false))
+        {
+            if (NativeGpsProvider.hasLocationPermission(this))
+            {
+                applyGpsEnabled(true);
+            }
+            else
+            {
+                applyGpsEnabled(false);
+            }
+        }
+    }
+
+    private void requestOrApplyGpsEnabled(boolean enabled)
+    {
+        if (!enabled)
+        {
+            applyGpsEnabled(false);
+            return;
+        }
+        if (NativeGpsProvider.hasLocationPermission(this))
+        {
+            applyGpsEnabled(true);
+        }
+        else
+        {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                    },
+                    REQUEST_GPS_PERMISSIONS);
+        }
+    }
+
+    private void applyGpsEnabled(boolean enabled)
+    {
+        boolean actualState = false;
+        if (enabled && mGpsProvider != null)
+        {
+            actualState = mGpsProvider.start();
+            if (actualState)
+            {
+                Toast.makeText(this, R.string.gps_started, Toast.LENGTH_SHORT).show();
+            }
+        }
+        else if (mGpsProvider != null)
+        {
+            mGpsProvider.stop();
+        }
+
+        if (prefs.getBoolean(NativeGpsProvider.PREF_GPS_ENABLED, false) != actualState)
+        {
+            prefs.edit().putBoolean(NativeGpsProvider.PREF_GPS_ENABLED, actualState).apply();
+        }
+
+        if (mSwitchDashGps != null && mSwitchDashGps.isChecked() != actualState)
+        {
+            mUpdatingGpsSwitch = true;
+            mSwitchDashGps.setChecked(actualState);
+            mUpdatingGpsSwitch = false;
+        }
+        refreshDashboardUi();
+        refreshMaintenanceUi();
     }
 
     private void restoreMainRootViewIfNeeded()
@@ -3375,8 +3622,10 @@ public class MainActivity extends PluginManager
         {
             return;
         }
+        PvList activePvs = (getMode() == MODE.OFFLINE) ? null : ObdProt.PidPvs;
+        boolean gpsActive = (mGpsProvider != null && mGpsProvider.isRunning());
         mDashboardAdapter.updateItems(
-                mPidMapper.buildDashboardCards(this, ObdProt.PidPvs, mFuelProfile));
+                mPidMapper.buildDashboardCards(this, activePvs, mPluginPvs, mFuelProfile, gpsActive));
     }
 
     private void updateDashboardConnectionStatus()
@@ -3472,6 +3721,12 @@ public class MainActivity extends PluginManager
             if (src == ObdPidMapper.OdometerSource.ECU_PID)
             {
                 mTvMaintOdoSource.setText(R.string.maint_odometer_source_ecu);
+            }
+            else if (src == ObdPidMapper.OdometerSource.GPS && mPidMapper.getSessionGpsKm() > 0.0)
+            {
+                mTvMaintOdoSource.setText(getString(
+                        R.string.maint_odometer_source_gps,
+                        mPidMapper.getSessionGpsKm()));
             }
             else if (src == ObdPidMapper.OdometerSource.SPEED_ESTIMATED && mPidMapper.getSessionEstimatedKm() > 0.0)
             {

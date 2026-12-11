@@ -480,4 +480,18 @@ period of time while the ECU recalibrates itself.
     <string name="maint_backup_exported_to">Backup saved to %1$s</string>
     <string name="maint_backup_imported">Restored %1$d maintenance item(s)</string>
     <string name="maint_backup_error">Could not process backup file</string>
+
+    <!-- Integrated Native GPS Provider -->
+    <string name="gps_enabled_title">Use integrated GPS</string>
+    <string name="gps_enabled_summary">Read GPS speed, altitude and real trip distance for live data, CSV and maintenance</string>
+    <string name="gps_toggle_short">GPS</string>
+    <string name="gps_started">Integrated GPS active</string>
+    <string name="gps_permission_denied">Location permission is required for integrated GPS</string>
+    <string name="gps_field_speed">GPS Speed</string>
+    <string name="gps_field_altitude">GPS Altitude</string>
+    <string name="gps_field_distance">GPS Distance</string>
+    <string name="gps_field_bearing">GPS Bearing</string>
+    <string name="gps_field_latitude">GPS Latitude</string>
+    <string name="gps_field_longitude">GPS Longitude</string>
+    <string name="maint_odometer_source_gps">Integrated GPS: +%.2f km</string>
 </resources>
