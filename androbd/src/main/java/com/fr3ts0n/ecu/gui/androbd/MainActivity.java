@@ -3356,7 +3356,7 @@ public class MainActivity extends PluginManager
             case ONLINE:
                 mTvDashConnTitle.setText(R.string.dash_status_connected);
                 mTvDashConnSubtitle.setText(mConnectedDeviceName != null
-                        ? getString(R.string.title_connected_to, mConnectedDeviceName)
+                        ? getString(R.string.dash_status_connected_to, mConnectedDeviceName)
                         : getString(R.string.dash_status_connecting));
                 mBtnDashQuickAction.setText(R.string.disconnect);
                 break;

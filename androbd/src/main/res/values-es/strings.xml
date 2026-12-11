@@ -194,6 +194,7 @@
     <string name="dash_status_disconnected">Desconectado</string>
     <string name="dash_status_connecting">Conectando…</string>
     <string name="dash_status_connected">Conectado</string>
+    <string name="dash_status_connected_to">Conectado a %1$s</string>
     <string name="dash_status_demo">Modo Demo Activo</string>
     <string name="dash_status_file">Archivo cargado</string>
     <string name="dash_status_hint">Tocá Conectar o activá Modo Demo en Ajustes</string>

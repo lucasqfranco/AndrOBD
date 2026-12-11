@@ -386,6 +386,7 @@ period of time while the ECU recalibrates itself.
     <string name="dash_status_disconnected">Disconnected</string>
     <string name="dash_status_connecting">Connecting…</string>
     <string name="dash_status_connected">Connected</string>
+    <string name="dash_status_connected_to">Connected to %1$s</string>
     <string name="dash_status_demo">Demo Mode Active</string>
     <string name="dash_status_file">Loaded File</string>
     <string name="dash_status_hint">Tap Connect or enable Demo mode in Settings</string>
