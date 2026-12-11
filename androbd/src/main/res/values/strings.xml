@@ -375,4 +375,94 @@ period of time while the ECU recalibrates itself.
         <item>fr</item>
         <item>es</item>
     </string-array>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_data">Data</string>
+    <string name="nav_dtc">Faults</string>
+    <string name="nav_maintenance">Maintenance</string>
+
+    <!-- Modern Dashboard -->
+    <string name="dash_status_disconnected">Disconnected</string>
+    <string name="dash_status_connecting">Connecting…</string>
+    <string name="dash_status_connected">Connected</string>
+    <string name="dash_status_demo">Demo Mode Active</string>
+    <string name="dash_status_file">Loaded File</string>
+    <string name="dash_status_hint">Tap Connect or enable Demo mode in Settings</string>
+    <string name="dash_status_demo_hint">Simulated live OBD-II telemetry</string>
+    <string name="dash_profile_all">All</string>
+    <string name="dash_profile_petrol">Petrol</string>
+    <string name="dash_profile_cng">CNG</string>
+    <string name="dash_pid_rpm">Engine RPM</string>
+    <string name="dash_pid_speed">Speed</string>
+    <string name="dash_pid_coolant">Coolant Temp</string>
+    <string name="dash_pid_load">Engine Load</string>
+    <string name="dash_pid_voltage">Voltage</string>
+    <string name="dash_pid_timing">Ignition Advance</string>
+    <string name="dash_pid_lambda">O2 / Lambda</string>
+    <string name="dash_pid_stft">STFT</string>
+    <string name="dash_pid_ltft">LTFT</string>
+    <string name="dash_tag_mixture">Mixture</string>
+    <string name="dash_tag_ignition">Ignition</string>
+    <string name="dash_tag_cng_key">CNG Key</string>
+
+    <!-- Data Search -->
+    <string name="data_search_hint">Filter PIDs by name…</string>
+
+    <!-- DTC Tab -->
+    <string name="dtc_header_title">Diagnostic Trouble Codes</string>
+    <string name="dtc_header_hint">Read stored ECU fault codes or clear them after repair</string>
+    <string name="dtc_read_button">Read Faults</string>
+    <string name="dtc_clear_button">Clear Faults</string>
+    <string name="dtc_not_connected">Connect to an OBD adapter or start Demo mode first</string>
+
+    <!-- Maintenance Module -->
+    <string name="maint_odometer_label">Current Odometer</string>
+    <string name="maint_odometer_source_manual">Manual reading</string>
+    <string name="maint_odometer_source_ecu">Synced from ECU (PID 0xA6)</string>
+    <string name="maint_odometer_source_estimated">Session est.: +%.1f km</string>
+    <string name="maint_update_km">Update km</string>
+    <string name="maint_odometer_dialog_title">Update Odometer</string>
+    <string name="maint_odometer_hint">Current kilometers (km)</string>
+    <string name="maint_summary_format">Overdue: %1$d  •  Due soon: %2$d  •  Up to date: %3$d</string>
+    <string name="maint_add">Add</string>
+    <string name="maint_add_title">New Maintenance Item</string>
+    <string name="maint_edit_title">Edit Maintenance Item</string>
+    <string name="maint_mark_done">Log Service Done</string>
+    <string name="maint_edit">Edit</string>
+    <string name="maint_delete">Delete</string>
+    <string name="maint_delete_confirm">Delete \"%1$s\"?</string>
+    <string name="maint_status_ok">Up to date</string>
+    <string name="maint_status_due_soon">Due soon</string>
+    <string name="maint_status_overdue">Overdue</string>
+    <string name="maint_remaining_km">%1$,d km left</string>
+    <string name="maint_overdue_km">Overdue by %1$,d km</string>
+    <string name="maint_remaining_days">%1$d days left</string>
+    <string name="maint_overdue_days">Overdue by %1$d days</string>
+    <string name="maint_no_interval">No interval set</string>
+    <string name="maint_last_service_format">Last service: %1$s (%2$s)</string>
+    <string name="maint_field_name">Name (required)</string>
+    <string name="maint_field_notes">Notes (optional)</string>
+    <string name="maint_field_interval_km">Interval km (opt.)</string>
+    <string name="maint_field_interval_months">Interval months (opt.)</string>
+    <string name="maint_field_last_km">Last service km</string>
+    <string name="maint_field_last_date">Last service date: %1$s</string>
+    <string name="maint_name_required">Please enter a name</string>
+    <string name="maint_service_logged">Service logged at current odometer</string>
+    <string name="maint_banner_overdue_and_soon">Maintenance alert: %1$d overdue, %2$d due soon</string>
+    <string name="maint_banner_overdue">Maintenance alert: %1$d overdue</string>
+    <string name="maint_banner_soon">Maintenance reminder: %1$d due soon</string>
+    <string name="maint_banner_view">View</string>
+
+    <!-- Maintenance Default Seed Items -->
+    <string name="maint_default_oil">Engine oil &amp; filter</string>
+    <string name="maint_default_oil_notes">Synthetic/semi-synthetic oil and oil filter</string>
+    <string name="maint_default_air_filter">Air filter</string>
+    <string name="maint_default_air_filter_notes">Inspect earlier on dusty roads</string>
+    <string name="maint_default_spark_plugs">Spark plugs &amp; wires</string>
+    <string name="maint_default_spark_plugs_notes">Key for smooth CNG ignition</string>
+    <string name="maint_default_timing_belt">Timing belt &amp; water pump</string>
+    <string name="maint_default_timing_belt_notes">Belt, tensioner and water pump</string>
+    <string name="maint_default_cng_inspection">CNG annual sticker &amp; inspection</string>
+    <string name="maint_default_cng_inspection_notes">Annual CNG inspection and hose check</string>
 </resources>

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="row_activated">#80808080</color>
+    <color name="status_ok">#2E7D32</color>
+    <color name="status_due_soon">#EF6C00</color>
+    <color name="status_overdue">#C62828</color>
+    <color name="dashboard_highlight_stroke">#1565C0</color>
+    <color name="dashboard_default_stroke">#33808080</color>
+    <color name="banner_alert_bg">#26EF6C00</color>
+    <color name="banner_alert_stroke">#EF6C00</color>
 </resources>

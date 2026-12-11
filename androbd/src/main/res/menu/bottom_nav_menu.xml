@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/tab_dashboard"
+        android:icon="@drawable/ic_speedometer"
+        android:title="@string/nav_dashboard" />
+    <item
+        android:id="@+id/tab_data"
+        android:icon="@drawable/ic_visibility"
+        android:title="@string/nav_data" />
+    <item
+        android:id="@+id/tab_dtc"
+        android:icon="@drawable/ic_code"
+        android:title="@string/nav_dtc" />
+    <item
+        android:id="@+id/tab_maintenance"
+        android:icon="@drawable/ic_build"
+        android:title="@string/nav_maintenance" />
+</menu>

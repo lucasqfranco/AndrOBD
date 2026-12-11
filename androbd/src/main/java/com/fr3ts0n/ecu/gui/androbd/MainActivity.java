@@ -44,6 +44,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.preference.PreferenceManager;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.SparseBooleanArray;
 import android.view.ActionMode;
 import android.view.Menu;
@@ -56,13 +58,25 @@ import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.ListView;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.FileProvider;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.google.android.material.navigation.NavigationBarView;
+import com.google.android.material.textfield.TextInputEditText;
 
 import com.fr3ts0n.androbd.plugin.Plugin;
 import com.fr3ts0n.androbd.plugin.mgr.PluginManager;
@@ -87,6 +101,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.Timer;
@@ -277,6 +292,32 @@ public class MainActivity extends PluginManager
      */
     private View mListView;
     /**
+     * Modern 4-tab UI root & controllers
+     */
+    private View mMainRootView;
+    private BottomNavigationView mBottomNav;
+    private View mContainerDashboard;
+    private View mContainerData;
+    private View mContainerDtc;
+    private View mContainerMaintenance;
+    private int mActiveTabId = R.id.tab_dashboard;
+    private boolean mInPluginManagerView = false;
+    private TextView mTvDashConnTitle;
+    private TextView mTvDashConnSubtitle;
+    private MaterialButton mBtnDashQuickAction;
+    private View mCardMaintAlertBanner;
+    private TextView mTvMaintAlertText;
+    private DashboardAdapter mDashboardAdapter;
+    private ObdPidMapper mPidMapper;
+    private ObdPidMapper.FuelProfile mFuelProfile = ObdPidMapper.FuelProfile.ALL;
+    private TextInputEditText mEtDataSearch;
+    private ListView mDtcListView;
+    private MaintenanceRepository mMaintenanceRepo;
+    private MaintenanceAdapter mMaintenanceAdapter;
+    private TextView mTvMaintOdoValue;
+    private TextView mTvMaintOdoSource;
+    private TextView mTvMaintSummary;
+    /**
      * current data view mode
      */
     private DATA_VIEW_MODE dataViewMode = DATA_VIEW_MODE.LIST;
@@ -379,6 +420,10 @@ public class MainActivity extends PluginManager
                         switch (event.getType())
                         {
                             case PvChangeEvent.PV_ADDED:
+                                if (event.getSource() == ObdProt.tCodes)
+                                {
+                                    mDfcAdapter.setPvList(ObdProt.tCodes);
+                                }
                                 currDataAdapter.setPvList(currDataAdapter.pvs);
                                 try
                                 {
@@ -389,6 +434,7 @@ public class MainActivity extends PluginManager
                                         // Check if last data selection shall be restored
                                         checkToRestoreLastDataSelection();
                                         checkToRestoreLastViewMode();
+                                        refreshDashboardUi();
                                     }
                                 } catch (Exception e)
                                 {
@@ -397,13 +443,45 @@ public class MainActivity extends PluginManager
                                 break;
 
                             case PvChangeEvent.PV_CLEARED:
+                                if (event.getSource() == ObdProt.tCodes)
+                                {
+                                    mDfcAdapter.clear();
+                                }
                                 currDataAdapter.clear();
+                                if (event.getSource() == ObdProt.PidPvs)
+                                {
+                                    refreshDashboardUi();
+                                }
                                 break;
                         }
                         break;
 
                     case MESSAGE_UPDATE_VIEW:
-                        getListView().invalidateViews();
+                        if (getListView() != null)
+                        {
+                            getListView().invalidateViews();
+                        }
+                        if (mDtcListView != null)
+                        {
+                            mDtcListView.invalidateViews();
+                        }
+                        boolean odoUpdated = false;
+                        if (mPidMapper != null && mMaintenanceRepo != null
+                                && (getMode() == MODE.ONLINE || getMode() == MODE.DEMO))
+                        {
+                            odoUpdated = mPidMapper.updateOdometerFromTelemetry(
+                                    ObdProt.PidPvs,
+                                    mMaintenanceRepo,
+                                    System.currentTimeMillis());
+                        }
+                        if (mActiveTabId == R.id.tab_dashboard)
+                        {
+                            refreshDashboardUi();
+                        }
+                        else if (mActiveTabId == R.id.tab_maintenance && odoUpdated)
+                        {
+                            refreshMaintenanceUi();
+                        }
                         break;
 
                     // handle state change in OBD protocol
@@ -416,14 +494,20 @@ public class MainActivity extends PluginManager
                             setStatus(getResources().getStringArray(R.array.elmcomm_states)[state
                                     .ordinal()]);
                         }
+                        updateDashboardConnectionStatus();
                         // if last selection shall be restored ...
-                        if (istRestoreWanted(PRESELECT.LAST_SERVICE))
+                        if (state == ElmProt.STAT.ECU_DETECTED)
                         {
-                            if (state == ElmProt.STAT.ECU_DETECTED)
+                            if (istRestoreWanted(PRESELECT.LAST_SERVICE))
                             {
-                                setObdService(prefs.getInt(PRESELECT.LAST_SERVICE.toString(), 0),
+                                setObdService(prefs.getInt(PRESELECT.LAST_SERVICE.toString(), ObdProt.OBD_SVC_DATA),
                                         null);
                             }
+                            else if (obdService == ObdProt.OBD_SVC_NONE)
+                            {
+                                setObdService(ObdProt.OBD_SVC_DATA, null);
+                            }
+                            updateMaintenanceAlertBanner(true);
                         }
                         break;
 
@@ -568,8 +652,9 @@ public class MainActivity extends PluginManager
         mPluginDataAdapter = new PluginDataAdapter(this, R.layout.obd_item, mPluginPvs);
         currDataAdapter = mPidAdapter;
 
-        // get list view
-        mListView = getWindow().getLayoutInflater().inflate(R.layout.obd_list, null);
+        // inflate unified modern 4-tab layout
+        mMainRootView = getWindow().getLayoutInflater().inflate(R.layout.activity_main, null);
+        mListView = mMainRootView;
 
         // Log program startup
         log.info(String.format("%s %s starting",
@@ -599,8 +684,9 @@ public class MainActivity extends PluginManager
         // start automatic toolbar hider
         setAutoHider(prefs.getBoolean(PREF_AUTOHIDE, false));
 
-        // set content view
-        setContentView(R.layout.startup_layout);
+        // set unified modern content view
+        setContentView(mMainRootView);
+        setupModernUi();
         
         // Ensure menus are properly created and visible
         invalidateOptionsMenu();
@@ -832,6 +918,12 @@ public class MainActivity extends PluginManager
         // Shut down the background executor
         executor.shutdown();
 
+        // Persist any pending estimated distance before shutdown
+        if (mMaintenanceRepo != null)
+        {
+            mMaintenanceRepo.flushPendingChanges();
+        }
+
         // Clean up view hierarchy
         ModernUiUtils.cleanupViewHierarchy(findViewById(android.R.id.content));
 
@@ -848,7 +940,10 @@ public class MainActivity extends PluginManager
     public void setContentView(View view)
     {
         super.setContentView(view);
-        getListView().setOnTouchListener(toolbarAutoHider);
+        if (getListView() != null)
+        {
+            getListView().setOnTouchListener(toolbarAutoHider);
+        }
     }
 
     /**
@@ -857,38 +952,33 @@ public class MainActivity extends PluginManager
     @SuppressLint("GestureBackNavigation")
     public void onBackPressed()
     {
-        if (getListAdapter() == pluginHandler)
+        if (mInPluginManagerView || getListAdapter() == pluginHandler)
         {
-            setObdService(obdService, null);
+            restoreMainRootViewIfNeeded();
+            selectTab(mActiveTabId);
+        } else if (dataViewMode != DATA_VIEW_MODE.LIST)
+        {
+            // revert from filtered/other data view mode to list view
+            setDataViewMode(DATA_VIEW_MODE.LIST);
+            setObdService(ObdProt.OBD_SVC_DATA, null);
+        } else if (mActiveTabId != R.id.tab_dashboard && mBottomNav != null)
+        {
+            mBottomNav.setSelectedItemId(R.id.tab_dashboard);
         } else
         {
-            if (CommService.elm.getService() != ObdProt.OBD_SVC_NONE)
+            if (lastBackPressTime < System.currentTimeMillis() - EXIT_TIMEOUT)
             {
-                // revert to start view
-                setObdService(ObdProt.OBD_SVC_NONE, null);
-                // If we return from NON list view (i.e. FILTERED)
-                if (dataViewMode != DATA_VIEW_MODE.LIST)
-                {
-                    // revert to list view
-                    setDataViewMode(DATA_VIEW_MODE.LIST);
-                    setObdService(ObdProt.OBD_SVC_DATA, null);
-                }
+                exitToast =
+                        Toast.makeText(this, R.string.back_again_to_exit, Toast.LENGTH_SHORT);
+                exitToast.show();
+                lastBackPressTime = System.currentTimeMillis();
             } else
             {
-                if (lastBackPressTime < System.currentTimeMillis() - EXIT_TIMEOUT)
+                if (exitToast != null)
                 {
-                    exitToast =
-                            Toast.makeText(this, R.string.back_again_to_exit, Toast.LENGTH_SHORT);
-                    exitToast.show();
-                    lastBackPressTime = System.currentTimeMillis();
-                } else
-                {
-                    if (exitToast != null)
-                    {
-                        exitToast.cancel();
-                    }
-                    super.onBackPressed();
+                    exitToast.cancel();
                 }
+                super.onBackPressed();
             }
         }
     }
@@ -978,6 +1068,7 @@ public class MainActivity extends PluginManager
             }
 
             if(id == R.id.plugin_manager) {
+                mInPluginManagerView = true;
                 setManagerView();
                 return true;
             }
@@ -1410,6 +1501,26 @@ public class MainActivity extends PluginManager
     {
         Intent intent;
         EcuDataPv pv;
+
+        if (parent == mDtcListView)
+        {
+            try
+            {
+                intent = new Intent(Intent.ACTION_WEB_SEARCH);
+                EcuCodeItem dfc = (EcuCodeItem) mDfcAdapter.getItem(position);
+                if (dfc != null)
+                {
+                    intent.putExtra(SearchManager.QUERY,
+                            "OBD " + String.valueOf(dfc.get(EcuCodeItem.FID_CODE)));
+                    startActivity(intent);
+                }
+            } catch (Exception e)
+            {
+                log.log(Level.SEVERE, "WebSearch DFC", e);
+                Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+            return true;
+        }
 
         switch (CommService.elm.getService())
         {
@@ -2220,9 +2331,20 @@ public class MainActivity extends PluginManager
             setMenuItemVisible(R.id.disconnect, !allowConnect);
 
             setMenuItemEnable(R.id.obd_services, true);
+            if (mPidMapper != null)
+            {
+                mPidMapper.resetSessionTracking();
+            }
             /* The Thread object for processing the demo mode loop */
             Thread demoThread = new Thread(CommService.elm);
             demoThread.start();
+
+            updateDashboardConnectionStatus();
+            updateMaintenanceAlertBanner(true);
+            if (obdService == ObdProt.OBD_SVC_NONE)
+            {
+                setObdService(ObdProt.OBD_SVC_DATA, null);
+            }
         }
     }
 
@@ -2366,11 +2488,14 @@ public class MainActivity extends PluginManager
         obdService = newObdService;
         ignoreNrcs = false;
 
-        // set list view
-        setContentView(mListView);
-        getListView().setOnItemLongClickListener(this);
-        getListView().setMultiChoiceModeListener(this);
-        getListView().setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+        // ensure unified modern root view is attached
+        restoreMainRootViewIfNeeded();
+        if (getListView() != null)
+        {
+            getListView().setOnItemLongClickListener(this);
+            getListView().setMultiChoiceModeListener(this);
+            getListView().setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+        }
 
         // set title
         final ActionBar ab = getSupportActionBar();
@@ -2391,17 +2516,23 @@ public class MainActivity extends PluginManager
         }
         // set protocol service
         CommService.elm.setService(newObdService, (getMode() != MODE.FILE && getMode() != MODE.OFFLINE));
-        // show / hide freeze frame selector */
+        // show / hide freeze frame selector
         Spinner ff_selector = findViewById(R.id.ff_selector);
-        ff_selector.setOnItemSelectedListener(ff_selected);
-        ff_selector.setAdapter(mDfcAdapter);
-        ff_selector.setVisibility(
-                newObdService == ObdProt.OBD_SVC_FREEZEFRAME ? View.VISIBLE : View.GONE);
+        if (ff_selector != null)
+        {
+            ff_selector.setOnItemSelectedListener(ff_selected);
+            ff_selector.setAdapter(mDfcAdapter);
+            ff_selector.setVisibility(
+                    newObdService == ObdProt.OBD_SVC_FREEZEFRAME ? View.VISIBLE : View.GONE);
+        }
         // set corresponding list adapter
         switch (newObdService)
         {
             case ObdProt.OBD_SVC_DATA:
-                getListView().setChoiceMode(ListView.CHOICE_MODE_MULTIPLE_MODAL);
+                if (getListView() != null)
+                {
+                    getListView().setChoiceMode(ListView.CHOICE_MODE_MULTIPLE_MODAL);
+                }
                 // no break here
             case ObdProt.OBD_SVC_FREEZEFRAME:
                 currDataAdapter = mPidAdapter;
@@ -2413,6 +2544,10 @@ public class MainActivity extends PluginManager
                 // NOT all DFC modes are supported by all vehicles, disable NRC handling for this request
                 ignoreNrcs = true;
                 currDataAdapter = mDfcAdapter;
+                if (mDtcListView != null)
+                {
+                    mDtcListView.setAdapter(mDfcAdapter);
+                }
                 Toast.makeText(this, getString(R.string.long_press_dfc_hint), Toast.LENGTH_LONG).show();
                 break;
 
@@ -2421,8 +2556,7 @@ public class MainActivity extends PluginManager
                 break;
 
             case ObdProt.OBD_SVC_NONE:
-                setContentView(R.layout.startup_layout);
-                // intentionally no break to initialize adapter
+                // Keep unified 4-tab layout instead of replacing with startup_layout
             case ObdProt.OBD_SVC_VEH_INFO:
                 currDataAdapter = mVidAdapter;
                 break;
@@ -2431,7 +2565,33 @@ public class MainActivity extends PluginManager
         // un-filter display
         setFiltered(false);
 
-        setListAdapter(currDataAdapter);
+        if (getListView() != null)
+        {
+            setListAdapter(currDataAdapter);
+        }
+
+        // Sync bottom navigation tab if a specific non-dashboard service was chosen from top menu
+        if (mBottomNav != null && menuTitle != null)
+        {
+            if (newObdService == ObdProt.OBD_SVC_READ_CODES
+                    || newObdService == ObdProt.OBD_SVC_PENDINGCODES
+                    || newObdService == ObdProt.OBD_SVC_PERMACODES)
+            {
+                if (mActiveTabId != R.id.tab_dtc)
+                {
+                    mBottomNav.setSelectedItemId(R.id.tab_dtc);
+                }
+            }
+            else if (newObdService == ObdProt.OBD_SVC_VEH_INFO
+                    || newObdService == ObdProt.OBD_SVC_FREEZEFRAME
+                    || newObdService == ObdProt.OBD_SVC_CTRL_MODE)
+            {
+                if (mActiveTabId != R.id.tab_data)
+                {
+                    mBottomNav.setSelectedItemId(R.id.tab_data);
+                }
+            }
+        }
 
         // remember this as last selected service
         if (newObdService > ObdProt.OBD_SVC_NONE)
@@ -2560,6 +2720,12 @@ public class MainActivity extends PluginManager
         setMenuItemEnable(R.id.obd_services, true);
         // display connection status
         setStatus(getString(R.string.title_connected_to, mConnectedDeviceName));
+        if (mPidMapper != null)
+        {
+            mPidMapper.resetSessionTracking();
+        }
+        updateDashboardConnectionStatus();
+        updateMaintenanceAlertBanner(true);
         // send RESET to Elm adapter
         CommService.elm.reset();
     }
@@ -2569,8 +2735,13 @@ public class MainActivity extends PluginManager
      */
     private void onDisconnect()
     {
+        if (mMaintenanceRepo != null)
+        {
+            mMaintenanceRepo.flushPendingChanges();
+        }
         // handle further initialisations
         setMode(MODE.OFFLINE);
+        updateDashboardConnectionStatus();
     }
 
     /**
@@ -2825,6 +2996,464 @@ public class MainActivity extends PluginManager
     /*
      * Implementations of PluginManager data interface callbacks
      */
+
+    /**
+     * Initialize modern 4-tab Material UI (Dashboard, Data, DTCs, Maintenance).
+     */
+    private void setupModernUi()
+    {
+        mPidMapper = new ObdPidMapper();
+        mMaintenanceRepo = new MaintenanceRepository(this);
+
+        mBottomNav = mMainRootView.findViewById(R.id.bottom_navigation);
+        mContainerDashboard = mMainRootView.findViewById(R.id.container_dashboard);
+        mContainerData = mMainRootView.findViewById(R.id.container_data);
+        mContainerDtc = mMainRootView.findViewById(R.id.container_dtc);
+        mContainerMaintenance = mMainRootView.findViewById(R.id.container_maintenance);
+
+        // --- Tab 1: Modern Dashboard ---
+        mTvDashConnTitle = mMainRootView.findViewById(R.id.tv_dash_conn_title);
+        mTvDashConnSubtitle = mMainRootView.findViewById(R.id.tv_dash_conn_subtitle);
+        mBtnDashQuickAction = mMainRootView.findViewById(R.id.btn_dash_quick_action);
+        mCardMaintAlertBanner = mMainRootView.findViewById(R.id.card_maint_alert_banner);
+        mTvMaintAlertText = mMainRootView.findViewById(R.id.tv_maint_alert_text);
+        MaterialButton btnMaintAlertOpen = mMainRootView.findViewById(R.id.btn_maint_alert_open);
+
+        mBtnDashQuickAction.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                if (getMode() == MODE.ONLINE || getMode() == MODE.DEMO)
+                {
+                    if (mCommService != null)
+                    {
+                        mCommService.stop();
+                    }
+                    setMode(MODE.OFFLINE);
+                    updateDashboardConnectionStatus();
+                }
+                else
+                {
+                    setMode(MODE.ONLINE);
+                    updateDashboardConnectionStatus();
+                }
+            }
+        });
+
+        btnMaintAlertOpen.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                if (mBottomNav != null)
+                {
+                    mBottomNav.setSelectedItemId(R.id.tab_maintenance);
+                }
+            }
+        });
+
+        ChipGroup chipGroupProfile = mMainRootView.findViewById(R.id.chip_group_profile);
+        chipGroupProfile.setOnCheckedStateChangeListener(new ChipGroup.OnCheckedStateChangeListener()
+        {
+            @Override
+            public void onCheckedChanged(@NonNull ChipGroup group, @NonNull java.util.List<Integer> checkedIds)
+            {
+                if (checkedIds.isEmpty()) return;
+                int id = checkedIds.get(0);
+                if (id == R.id.chip_profile_petrol)
+                {
+                    mFuelProfile = ObdPidMapper.FuelProfile.PETROL;
+                }
+                else if (id == R.id.chip_profile_cng)
+                {
+                    mFuelProfile = ObdPidMapper.FuelProfile.CNG;
+                }
+                else
+                {
+                    mFuelProfile = ObdPidMapper.FuelProfile.ALL;
+                }
+                refreshDashboardUi();
+            }
+        });
+
+        RecyclerView rvDashboard = mMainRootView.findViewById(R.id.rv_dashboard_cards);
+        rvDashboard.setLayoutManager(new GridLayoutManager(this, 2));
+        mDashboardAdapter = new DashboardAdapter(this);
+        rvDashboard.setAdapter(mDashboardAdapter);
+
+        // --- Tab 2: Data List + Search ---
+        mEtDataSearch = mMainRootView.findViewById(R.id.et_data_search);
+        mEtDataSearch.addTextChangedListener(new TextWatcher()
+        {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after)
+            {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count)
+            {
+                String q = s != null ? s.toString() : "";
+                if (currDataAdapter != null)
+                {
+                    currDataAdapter.setSearchQuery(q);
+                }
+            }
+
+            @Override
+            public void afterTextChanged(Editable s)
+            {
+            }
+        });
+
+        if (getListView() != null)
+        {
+            getListView().setOnItemLongClickListener(this);
+            getListView().setMultiChoiceModeListener(this);
+            getListView().setChoiceMode(ListView.CHOICE_MODE_MULTIPLE_MODAL);
+            setListAdapter(mPidAdapter);
+        }
+
+        // --- Tab 3: DTCs ---
+        mDtcListView = mMainRootView.findViewById(R.id.dtc_list);
+        mDtcListView.setAdapter(mDfcAdapter);
+        mDtcListView.setOnItemLongClickListener(this);
+
+        MaterialButton btnDtcRead = mMainRootView.findViewById(R.id.btn_dtc_read);
+        MaterialButton btnDtcClear = mMainRootView.findViewById(R.id.btn_dtc_clear);
+
+        btnDtcRead.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                if (getMode() == MODE.OFFLINE)
+                {
+                    Toast.makeText(MainActivity.this, R.string.dtc_not_connected, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                setObdService(ObdProt.OBD_SVC_READ_CODES, getString(R.string.obd_codes));
+            }
+        });
+
+        btnDtcClear.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                if (getMode() == MODE.OFFLINE)
+                {
+                    Toast.makeText(MainActivity.this, R.string.dtc_not_connected, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                clearObdFaultCodes();
+            }
+        });
+
+        // --- Tab 4: Maintenance ---
+        mTvMaintOdoValue = mMainRootView.findViewById(R.id.tv_maint_odometer_value);
+        mTvMaintOdoSource = mMainRootView.findViewById(R.id.tv_maint_odometer_source);
+        mTvMaintSummary = mMainRootView.findViewById(R.id.tv_maint_summary);
+        MaterialButton btnUpdateKm = mMainRootView.findViewById(R.id.btn_maint_update_km);
+        ExtendedFloatingActionButton fabMaintAdd = mMainRootView.findViewById(R.id.fab_maint_add);
+        RecyclerView rvMaintenance = mMainRootView.findViewById(R.id.rv_maintenance);
+        rvMaintenance.setLayoutManager(new LinearLayoutManager(this));
+
+        mMaintenanceAdapter = new MaintenanceAdapter(this, new MaintenanceAdapter.Listener()
+        {
+            @Override
+            public void onMarkServiceDone(MaintenanceItem item)
+            {
+                mMaintenanceRepo.markServiceDone(item.getId(), System.currentTimeMillis());
+                Toast.makeText(MainActivity.this, R.string.maint_service_logged, Toast.LENGTH_SHORT).show();
+                refreshMaintenanceUi();
+                updateMaintenanceAlertBanner(false);
+            }
+
+            @Override
+            public void onEditItem(MaintenanceItem item)
+            {
+                MaintenanceDialogs.showAddOrEditDialog(MainActivity.this, mMaintenanceRepo, item,
+                        new MaintenanceDialogs.OnDataChanged()
+                        {
+                            @Override
+                            public void onChanged()
+                            {
+                                refreshMaintenanceUi();
+                                updateMaintenanceAlertBanner(false);
+                            }
+                        });
+            }
+
+            @Override
+            public void onDeleteItem(MaintenanceItem item)
+            {
+                MaintenanceDialogs.showDeleteConfirmDialog(MainActivity.this, mMaintenanceRepo, item,
+                        new MaintenanceDialogs.OnDataChanged()
+                        {
+                            @Override
+                            public void onChanged()
+                            {
+                                refreshMaintenanceUi();
+                                updateMaintenanceAlertBanner(false);
+                            }
+                        });
+            }
+        });
+        rvMaintenance.setAdapter(mMaintenanceAdapter);
+
+        btnUpdateKm.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                MaintenanceDialogs.showUpdateOdometerDialog(MainActivity.this, mMaintenanceRepo,
+                        new MaintenanceDialogs.OnDataChanged()
+                        {
+                            @Override
+                            public void onChanged()
+                            {
+                                refreshMaintenanceUi();
+                                updateMaintenanceAlertBanner(false);
+                            }
+                        });
+            }
+        });
+
+        fabMaintAdd.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                MaintenanceDialogs.showAddOrEditDialog(MainActivity.this, mMaintenanceRepo, null,
+                        new MaintenanceDialogs.OnDataChanged()
+                        {
+                            @Override
+                            public void onChanged()
+                            {
+                                refreshMaintenanceUi();
+                                updateMaintenanceAlertBanner(false);
+                            }
+                        });
+            }
+        });
+
+        // --- Bottom Navigation ---
+        mBottomNav.setOnItemSelectedListener(new NavigationBarView.OnItemSelectedListener()
+        {
+            @Override
+            public boolean onNavigationItemSelected(@NonNull MenuItem item)
+            {
+                selectTab(item.getItemId());
+                return true;
+            }
+        });
+
+        updateDashboardConnectionStatus();
+        refreshDashboardUi();
+        refreshMaintenanceUi();
+        updateMaintenanceAlertBanner(false);
+        selectTab(R.id.tab_dashboard);
+    }
+
+    private void restoreMainRootViewIfNeeded()
+    {
+        if (mInPluginManagerView && mMainRootView != null)
+        {
+            mInPluginManagerView = false;
+            setContentView(mMainRootView);
+        }
+    }
+
+    private void selectTab(int tabId)
+    {
+        restoreMainRootViewIfNeeded();
+        mActiveTabId = tabId;
+
+        if (mContainerDashboard != null)
+        {
+            mContainerDashboard.setVisibility(tabId == R.id.tab_dashboard ? View.VISIBLE : View.GONE);
+        }
+        if (mContainerData != null)
+        {
+            mContainerData.setVisibility(tabId == R.id.tab_data ? View.VISIBLE : View.GONE);
+        }
+        if (mContainerDtc != null)
+        {
+            mContainerDtc.setVisibility(tabId == R.id.tab_dtc ? View.VISIBLE : View.GONE);
+        }
+        if (mContainerMaintenance != null)
+        {
+            mContainerMaintenance.setVisibility(tabId == R.id.tab_maintenance ? View.VISIBLE : View.GONE);
+        }
+
+        if (tabId == R.id.tab_dashboard)
+        {
+            if ((getMode() == MODE.ONLINE || getMode() == MODE.DEMO)
+                    && obdService == ObdProt.OBD_SVC_NONE)
+            {
+                setObdService(ObdProt.OBD_SVC_DATA, null);
+            }
+            updateDashboardConnectionStatus();
+            refreshDashboardUi();
+        }
+        else if (tabId == R.id.tab_data)
+        {
+            if ((getMode() == MODE.ONLINE || getMode() == MODE.DEMO)
+                    && (obdService == ObdProt.OBD_SVC_NONE || obdService == ObdProt.OBD_SVC_READ_CODES))
+            {
+                setObdService(ObdProt.OBD_SVC_DATA, null);
+            }
+            else if (currDataAdapter == mDfcAdapter)
+            {
+                currDataAdapter = mPidAdapter;
+                if (getListView() != null)
+                {
+                    getListView().setChoiceMode(ListView.CHOICE_MODE_MULTIPLE_MODAL);
+                    setListAdapter(currDataAdapter);
+                }
+            }
+        }
+        else if (tabId == R.id.tab_dtc)
+        {
+            if (mDtcListView != null)
+            {
+                mDfcAdapter.setPvList(ObdProt.tCodes);
+                mDtcListView.setAdapter(mDfcAdapter);
+            }
+        }
+        else if (tabId == R.id.tab_maintenance)
+        {
+            refreshMaintenanceUi();
+        }
+    }
+
+    private void refreshDashboardUi()
+    {
+        if (mDashboardAdapter == null || mPidMapper == null)
+        {
+            return;
+        }
+        mDashboardAdapter.updateItems(
+                mPidMapper.buildDashboardCards(this, ObdProt.PidPvs, mFuelProfile));
+    }
+
+    private void updateDashboardConnectionStatus()
+    {
+        if (mTvDashConnTitle == null || mTvDashConnSubtitle == null || mBtnDashQuickAction == null)
+        {
+            return;
+        }
+        switch (getMode())
+        {
+            case DEMO:
+                mTvDashConnTitle.setText(R.string.dash_status_demo);
+                mTvDashConnSubtitle.setText(R.string.dash_status_demo_hint);
+                mBtnDashQuickAction.setText(R.string.disconnect);
+                break;
+
+            case ONLINE:
+                mTvDashConnTitle.setText(R.string.dash_status_connected);
+                mTvDashConnSubtitle.setText(mConnectedDeviceName != null
+                        ? getString(R.string.title_connected_to, mConnectedDeviceName)
+                        : getString(R.string.dash_status_connecting));
+                mBtnDashQuickAction.setText(R.string.disconnect);
+                break;
+
+            case FILE:
+                mTvDashConnTitle.setText(R.string.dash_status_file);
+                mTvDashConnSubtitle.setText(R.string.saved_data);
+                mBtnDashQuickAction.setText(R.string.action_connect);
+                break;
+
+            default:
+                mTvDashConnTitle.setText(R.string.dash_status_disconnected);
+                mTvDashConnSubtitle.setText(R.string.dash_status_hint);
+                mBtnDashQuickAction.setText(R.string.action_connect);
+                break;
+        }
+    }
+
+    private void updateMaintenanceAlertBanner(boolean showToastIfDue)
+    {
+        if (mMaintenanceRepo == null || mCardMaintAlertBanner == null || mTvMaintAlertText == null)
+        {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int overdue = mMaintenanceRepo.countByStatus(MaintenanceItem.Status.OVERDUE, now);
+        int dueSoon = mMaintenanceRepo.countByStatus(MaintenanceItem.Status.DUE_SOON, now);
+
+        if (overdue == 0 && dueSoon == 0)
+        {
+            mCardMaintAlertBanner.setVisibility(View.GONE);
+            return;
+        }
+
+        String alertMsg;
+        if (overdue > 0 && dueSoon > 0)
+        {
+            alertMsg = getString(R.string.maint_banner_overdue_and_soon, overdue, dueSoon);
+        }
+        else if (overdue > 0)
+        {
+            alertMsg = getString(R.string.maint_banner_overdue, overdue);
+        }
+        else
+        {
+            alertMsg = getString(R.string.maint_banner_soon, dueSoon);
+        }
+
+        mTvMaintAlertText.setText(alertMsg);
+        mCardMaintAlertBanner.setVisibility(View.VISIBLE);
+
+        if (showToastIfDue)
+        {
+            Toast.makeText(this, alertMsg, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void refreshMaintenanceUi()
+    {
+        if (mMaintenanceRepo == null || mMaintenanceAdapter == null)
+        {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        double odo = mMaintenanceRepo.getCurrentOdometerKm();
+        if (mTvMaintOdoValue != null)
+        {
+            mTvMaintOdoValue.setText(String.format(Locale.getDefault(), "%,d km", Math.round(odo)));
+        }
+        if (mTvMaintOdoSource != null && mPidMapper != null)
+        {
+            ObdPidMapper.OdometerSource src = mPidMapper.getLastOdometerSource();
+            if (src == ObdPidMapper.OdometerSource.ECU_PID)
+            {
+                mTvMaintOdoSource.setText(R.string.maint_odometer_source_ecu);
+            }
+            else if (src == ObdPidMapper.OdometerSource.SPEED_ESTIMATED && mPidMapper.getSessionEstimatedKm() > 0.0)
+            {
+                mTvMaintOdoSource.setText(getString(
+                        R.string.maint_odometer_source_estimated,
+                        mPidMapper.getSessionEstimatedKm()));
+            }
+            else
+            {
+                mTvMaintOdoSource.setText(R.string.maint_odometer_source_manual);
+            }
+        }
+        if (mTvMaintSummary != null)
+        {
+            int overdue = mMaintenanceRepo.countByStatus(MaintenanceItem.Status.OVERDUE, now);
+            int dueSoon = mMaintenanceRepo.countByStatus(MaintenanceItem.Status.DUE_SOON, now);
+            int ok = mMaintenanceRepo.countByStatus(MaintenanceItem.Status.OK, now);
+            mTvMaintSummary.setText(getString(R.string.maint_summary_format, overdue, dueSoon, ok));
+        }
+
+        mMaintenanceAdapter.updateData(mMaintenanceRepo.getSortedItems(now), odo);
+    }
 
     /**
      * operating modes

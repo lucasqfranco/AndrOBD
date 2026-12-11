@@ -45,6 +45,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -81,6 +82,9 @@ class ObdItemAdapter extends ArrayAdapter<Object>
      */
     static boolean allowDataUpdates = true;
     private final transient SharedPreferences prefs;
+    private final transient ArrayList<Object> backingItems = new ArrayList<>();
+    private transient String searchQuery = "";
+    private transient boolean applyingFilter = false;
 
 
     public ObdItemAdapter(Context context, int resource, PvList pvs)
@@ -101,15 +105,88 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     public synchronized void setPvList(PvList pvs)
     {
         this.pvs = pvs;
-        // get set to be displayed (filtered with preferences */
+        // get set to be displayed (filtered with preferences)
         Collection<Object> filtered = getPreferredItems(pvs);
         // make it a sorted array
         Object[] pidPvs = filtered.toArray();
         Arrays.sort(pidPvs, pidSorter);
 
-        clear();
-        // add all elements
-        addAll(pidPvs);
+        backingItems.clear();
+        backingItems.addAll(Arrays.asList(pidPvs));
+        applySearchFilter();
+    }
+
+    /**
+     * Filter displayed items in real time by name/mnemonic substring.
+     */
+    public synchronized void setSearchQuery(String query)
+    {
+        String normalized = (query != null) ? query.trim().toLowerCase(Locale.getDefault()) : "";
+        if (!normalized.equals(searchQuery))
+        {
+            searchQuery = normalized;
+            applySearchFilter();
+        }
+    }
+
+    public String getSearchQuery()
+    {
+        return searchQuery;
+    }
+
+    @SuppressWarnings("unchecked")
+    private synchronized void applySearchFilter()
+    {
+        applyingFilter = true;
+        try
+        {
+            super.clear();
+            if (searchQuery.isEmpty())
+            {
+                super.addAll(backingItems);
+            }
+            else
+            {
+                ArrayList<Object> matched = new ArrayList<>();
+                for (Object item : backingItems)
+                {
+                    if (matchesQuery(item, searchQuery))
+                    {
+                        matched.add(item);
+                    }
+                }
+                super.addAll(matched);
+            }
+            sort(pidSorter);
+            if (this.getClass() == ObdItemAdapter.class)
+            {
+                addAllDataSeries();
+            }
+        }
+        finally
+        {
+            applyingFilter = false;
+        }
+    }
+
+    private boolean matchesQuery(Object item, String query)
+    {
+        if (item == null) return false;
+        if (item instanceof IndexedProcessVar)
+        {
+            IndexedProcessVar pv = (IndexedProcessVar) item;
+            Object desc = pv.get(EcuDataPv.FID_DESCRIPT);
+            if (desc != null && String.valueOf(desc).toLowerCase(Locale.getDefault()).contains(query))
+            {
+                return true;
+            }
+            Object mnem = pv.get(EcuDataPv.FID_MNEMONIC);
+            if (mnem != null && String.valueOf(mnem).toLowerCase(Locale.getDefault()).contains(query))
+            {
+                return true;
+            }
+        }
+        return item.toString().toLowerCase(Locale.getDefault()).contains(query);
     }
 
     @SuppressWarnings("rawtypes")
@@ -324,15 +401,34 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     }
 
     @Override
+    public void clear()
+    {
+        if (!applyingFilter)
+        {
+            backingItems.clear();
+        }
+        super.clear();
+    }
+
+    @Override
     public void addAll(Collection<?> collection)
     {
-        super.addAll(collection);
-        // get array sorted
-        sort(pidSorter);
-
-        if (this.getClass() == ObdItemAdapter.class)
-            addAllDataSeries();
-
+        if (applyingFilter)
+        {
+            super.addAll(collection);
+            return;
+        }
+        if (collection != null)
+        {
+            for (Object item : collection)
+            {
+                if (item != null && !backingItems.contains(item))
+                {
+                    backingItems.add(item);
+                }
+            }
+        }
+        applySearchFilter();
     }
 
     @Override

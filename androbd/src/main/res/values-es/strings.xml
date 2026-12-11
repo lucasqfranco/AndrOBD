@@ -183,4 +183,94 @@
 \n
 \nPor favor, confirme que realizará la prueba, bajo su responsablidad, en un lugar de prueba seguro!</string>
     <string name="update_period_s">Periodo de actualización [s]</string>
+
+    <!-- Navegación inferior -->
+    <string name="nav_dashboard">Tablero</string>
+    <string name="nav_data">Datos</string>
+    <string name="nav_dtc">Fallas</string>
+    <string name="nav_maintenance">Mantenimiento</string>
+
+    <!-- Tablero moderno -->
+    <string name="dash_status_disconnected">Desconectado</string>
+    <string name="dash_status_connecting">Conectando…</string>
+    <string name="dash_status_connected">Conectado</string>
+    <string name="dash_status_demo">Modo Demo Activo</string>
+    <string name="dash_status_file">Archivo cargado</string>
+    <string name="dash_status_hint">Tocá Conectar o activá Modo Demo en Ajustes</string>
+    <string name="dash_status_demo_hint">Telemetría OBD-II simulada en tiempo real</string>
+    <string name="dash_profile_all">Todos</string>
+    <string name="dash_profile_petrol">Nafta</string>
+    <string name="dash_profile_cng">GNC</string>
+    <string name="dash_pid_rpm">RPM</string>
+    <string name="dash_pid_speed">Velocidad</string>
+    <string name="dash_pid_coolant">Temp. Refrigerante</string>
+    <string name="dash_pid_load">Carga motor</string>
+    <string name="dash_pid_voltage">Voltaje</string>
+    <string name="dash_pid_timing">Avance encendido</string>
+    <string name="dash_pid_lambda">Sonda Lambda</string>
+    <string name="dash_pid_stft">STFT</string>
+    <string name="dash_pid_ltft">LTFT</string>
+    <string name="dash_tag_mixture">Mezcla</string>
+    <string name="dash_tag_ignition">Encendido</string>
+    <string name="dash_tag_cng_key">Clave GNC</string>
+
+    <!-- Búsqueda de datos -->
+    <string name="data_search_hint">Filtrar PIDs por nombre…</string>
+
+    <!-- Pestaña Fallas -->
+    <string name="dtc_header_title">Códigos de falla (DTC)</string>
+    <string name="dtc_header_hint">Leé los códigos guardados en la ECU o borralos tras reparar</string>
+    <string name="dtc_read_button">Leer fallas</string>
+    <string name="dtc_clear_button">Borrar fallas</string>
+    <string name="dtc_not_connected">Conectá un adaptador OBD o activá el Modo Demo primero</string>
+
+    <!-- Módulo de Mantenimiento -->
+    <string name="maint_odometer_label">Odómetro actual</string>
+    <string name="maint_odometer_source_manual">Lectura manual</string>
+    <string name="maint_odometer_source_ecu">Sincronizado desde ECU (PID 0xA6)</string>
+    <string name="maint_odometer_source_estimated">Sesión est.: +%.1f km</string>
+    <string name="maint_update_km">Actualizar km</string>
+    <string name="maint_odometer_dialog_title">Actualizar odómetro</string>
+    <string name="maint_odometer_hint">Kilometraje actual (km)</string>
+    <string name="maint_summary_format">Vencidos: %1$d  •  Próximos: %2$d  •  Al día: %3$d</string>
+    <string name="maint_add">Agregar</string>
+    <string name="maint_add_title">Nuevo mantenimiento</string>
+    <string name="maint_edit_title">Editar mantenimiento</string>
+    <string name="maint_mark_done">Registrar service hecho</string>
+    <string name="maint_edit">Editar</string>
+    <string name="maint_delete">Eliminar</string>
+    <string name="maint_delete_confirm">¿Eliminar \"%1$s\"?</string>
+    <string name="maint_status_ok">Al día</string>
+    <string name="maint_status_due_soon">Próximo</string>
+    <string name="maint_status_overdue">Vencido</string>
+    <string name="maint_remaining_km">Faltan %1$,d km</string>
+    <string name="maint_overdue_km">Vencido hace %1$,d km</string>
+    <string name="maint_remaining_days">Faltan %1$d días</string>
+    <string name="maint_overdue_days">Vencido hace %1$d días</string>
+    <string name="maint_no_interval">Sin intervalo definido</string>
+    <string name="maint_last_service_format">Último service: %1$s (%2$s)</string>
+    <string name="maint_field_name">Nombre (obligatorio)</string>
+    <string name="maint_field_notes">Notas (opcional)</string>
+    <string name="maint_field_interval_km">Intervalo km (opc.)</string>
+    <string name="maint_field_interval_months">Intervalo meses (opc.)</string>
+    <string name="maint_field_last_km">Último km de service</string>
+    <string name="maint_field_last_date">Última fecha: %1$s</string>
+    <string name="maint_name_required">Ingresá un nombre</string>
+    <string name="maint_service_logged">Service registrado con el odómetro actual</string>
+    <string name="maint_banner_overdue_and_soon">Aviso mantenimiento: %1$d vencido(s), %2$d próximo(s)</string>
+    <string name="maint_banner_overdue">Aviso mantenimiento: %1$d vencido(s)</string>
+    <string name="maint_banner_soon">Recordatorio mantenimiento: %1$d próximo(s)</string>
+    <string name="maint_banner_view">Ver</string>
+
+    <!-- Ítems precargados de mantenimiento -->
+    <string name="maint_default_oil">Aceite y filtro</string>
+    <string name="maint_default_oil_notes">Aceite sintético/semisintético y filtro de aceite</string>
+    <string name="maint_default_air_filter">Filtro de aire</string>
+    <string name="maint_default_air_filter_notes">Revisar antes si se circula por tierra</string>
+    <string name="maint_default_spark_plugs">Bujías y cables</string>
+    <string name="maint_default_spark_plugs_notes">Clave para un buen funcionamiento a GNC</string>
+    <string name="maint_default_timing_belt">Distribución y bomba de agua</string>
+    <string name="maint_default_timing_belt_notes">Correa dentada, tensor y bomba de agua</string>
+    <string name="maint_default_cng_inspection">Oblea GNC / Revisión equipo</string>
+    <string name="maint_default_cng_inspection_notes">Renovación anual de oblea y control de mangueras</string>
 </resources>
