@@ -112,21 +112,30 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="@string/dash_profile_all" />
+            android:text="@string/dash_profile_all"
+            app:checkedIconVisible="false"
+            app:textEndPadding="8dp"
+            app:textStartPadding="8dp" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_profile_petrol"
             style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/dash_profile_petrol" />
+            android:text="@string/dash_profile_petrol"
+            app:checkedIconVisible="false"
+            app:textEndPadding="8dp"
+            app:textStartPadding="8dp" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_profile_cng"
             style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/dash_profile_cng" />
+            android:text="@string/dash_profile_cng"
+            app:checkedIconVisible="false"
+            app:textEndPadding="8dp"
+            app:textStartPadding="8dp" />
     </com.google.android.material.chip.ChipGroup>
 
     <!-- Live Critical PIDs Grid -->
