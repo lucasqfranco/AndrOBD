@@ -48,6 +48,8 @@ import androidx.preference.PreferenceScreen;
 
 import java.util.Locale;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import com.fr3ts0n.ecu.EcuDataItem;
 import com.fr3ts0n.ecu.prot.obd.ElmProt;
 import com.fr3ts0n.ecu.prot.obd.ObdProt;
@@ -186,6 +188,8 @@ public class SettingsActivity extends AppCompatActivity
 		static final String ELM_TIMING_SELECT = "adaptive_timing_mode";
 		private static final String KEY_BITCOIN = "bitcoin";
 		private static final String KEY_OPEN_LOG_DIR = "open_log_dir";
+		private static final String KEY_CUSTOM_SAVE_DIR = "custom_save_dir";
+		private static final int REQUEST_PICK_SAVE_DIR = 9001;
 
 		Vector<EcuDataItem> items;
 
@@ -215,6 +219,47 @@ public class SettingsActivity extends AppCompatActivity
 			updateNetworkSelections();
 			setPrefClickListener(KEY_BITCOIN);
 			setPrefClickListener(KEY_OPEN_LOG_DIR);
+			setPrefClickListener(KEY_CUSTOM_SAVE_DIR);
+			updateCustomSaveDirSummary();
+		}
+
+		private void updateCustomSaveDirSummary()
+		{
+			Preference pref = findPreference(KEY_CUSTOM_SAVE_DIR);
+			if (pref == null) return;
+			Uri saved = StorageHelper.getSavedTreeUri(requireContext());
+			pref.setSummary(StorageHelper.getDisplayPath(requireContext(), saved));
+		}
+
+		private void launchSaveDirPicker()
+		{
+			Intent treeIntent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+			treeIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+					| Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+					| Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+					| Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+			startActivityForResult(treeIntent, REQUEST_PICK_SAVE_DIR);
+		}
+
+		private void handleCustomSaveDirClick()
+		{
+			Uri saved = StorageHelper.getSavedTreeUri(requireContext());
+			if (saved == null)
+			{
+				launchSaveDirPicker();
+				return;
+			}
+			new MaterialAlertDialogBuilder(requireContext())
+					.setTitle(R.string.custom_save_dir_title)
+					.setMessage(StorageHelper.getDisplayPath(requireContext(), saved))
+					.setPositiveButton(R.string.custom_save_dir_choose, (dialog, which) -> launchSaveDirPicker())
+					.setNeutralButton(R.string.custom_save_dir_reset, (dialog, which) -> {
+						StorageHelper.clearTreeUri(requireContext());
+						updateCustomSaveDirSummary();
+						Toast.makeText(requireContext(), R.string.custom_save_dir_reset_done, Toast.LENGTH_SHORT).show();
+					})
+					.setNegativeButton(android.R.string.cancel, null)
+					.show();
 		}
 
 		/**
@@ -564,6 +609,11 @@ public class SettingsActivity extends AppCompatActivity
 					openLogDirectory();
 					return true;
 				}
+				else if(KEY_CUSTOM_SAVE_DIR.equals(preference.getKey()))
+				{
+					handleCustomSaveDirClick();
+					return true;
+				}
 				else
 				{
 					// OPEN intents require result handling
@@ -585,9 +635,19 @@ public class SettingsActivity extends AppCompatActivity
 		@Override
 		public void onActivityResult(int requestCode, int resultCode, Intent data)
 		{
+			if (requestCode == REQUEST_PICK_SAVE_DIR)
+			{
+				if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null)
+				{
+					StorageHelper.saveTreeUri(requireContext(), data.getData());
+					updateCustomSaveDirSummary();
+					Toast.makeText(requireContext(), R.string.custom_save_dir_saved, Toast.LENGTH_SHORT).show();
+				}
+				return;
+			}
 			Preference pref;
 			SharedPreferences.Editor ed = prefs.edit();
-			String value = (resultCode == Activity.RESULT_OK) ? String.valueOf(data.getData()) : null;
+			String value = (resultCode == Activity.RESULT_OK && data != null) ? String.valueOf(data.getData()) : null;
 			// find the right key
 			for (String key : extKeys)
 			{

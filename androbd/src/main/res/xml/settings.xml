@@ -92,6 +92,12 @@
             android:title="@string/measure_system"
             />
 
+        <Preference
+            android:key="custom_save_dir"
+            android:summary="@string/custom_save_dir_default"
+            android:title="@string/custom_save_dir_title"
+            />
+
     </PreferenceScreen>
 
 

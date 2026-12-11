@@ -274,4 +274,18 @@
     <string name="maint_default_timing_belt_notes">Correa dentada, tensor y bomba de agua</string>
     <string name="maint_default_cng_inspection">Oblea GNC / Revisión equipo</string>
     <string name="maint_default_cng_inspection_notes">Renovación anual de oblea y control de mangueras</string>
+
+    <!-- Carpeta de guardado (SAF) y respaldo de Mantenimiento -->
+    <string name="custom_save_dir_title">Carpeta de guardado / exportación</string>
+    <string name="custom_save_dir_default">Por defecto (carpeta interna de la app)</string>
+    <string name="custom_save_dir_choose">Elegir carpeta</string>
+    <string name="custom_save_dir_reset">Restablecer por defecto</string>
+    <string name="custom_save_dir_saved">Carpeta de exportación actualizada</string>
+    <string name="custom_save_dir_reset_done">Se restableció la carpeta por defecto</string>
+    <string name="maint_backup_export">Exportar respaldo</string>
+    <string name="maint_backup_import">Importar respaldo</string>
+    <string name="maint_backup_exported">Respaldo de mantenimiento exportado</string>
+    <string name="maint_backup_exported_to">Respaldo guardado en %1$s</string>
+    <string name="maint_backup_imported">Se restauraron %1$d ítem(s) de mantenimiento</string>
+    <string name="maint_backup_error">No se pudo procesar el archivo de respaldo</string>
 </resources>

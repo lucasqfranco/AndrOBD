@@ -93,9 +93,13 @@ import com.fr3ts0n.pvs.PvList;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -184,6 +188,8 @@ public class MainActivity extends PluginManager
     private static final int REQUEST_GRAPH_DISPLAY_DONE = 7;
     private static final int REQUEST_BT_PERMISSIONS = 8;
     private static final int REQUEST_NOTIFICATIONS = 9;
+    private static final int REQUEST_EXPORT_MAINT_BACKUP = 10;
+    private static final int REQUEST_IMPORT_MAINT_BACKUP = 11;
     /**
      * app exit parameters
      */
@@ -1193,6 +1199,20 @@ public class MainActivity extends PluginManager
 
         switch (requestCode)
         {
+            case REQUEST_EXPORT_MAINT_BACKUP:
+                if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null)
+                {
+                    writeMaintenanceBackupToUri(data.getData());
+                }
+                break;
+
+            case REQUEST_IMPORT_MAINT_BACKUP:
+                if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null)
+                {
+                    importMaintenanceBackupFromUri(data.getData());
+                }
+                break;
+
             // device is connected
             case REQUEST_CONNECT_DEVICE_SECURE:
                 secureConnection = true;
@@ -3156,6 +3176,8 @@ public class MainActivity extends PluginManager
         mTvMaintOdoSource = mMainRootView.findViewById(R.id.tv_maint_odometer_source);
         mTvMaintSummary = mMainRootView.findViewById(R.id.tv_maint_summary);
         MaterialButton btnUpdateKm = mMainRootView.findViewById(R.id.btn_maint_update_km);
+        MaterialButton btnExportBackup = mMainRootView.findViewById(R.id.btn_maint_export_backup);
+        MaterialButton btnImportBackup = mMainRootView.findViewById(R.id.btn_maint_import_backup);
         ExtendedFloatingActionButton fabMaintAdd = mMainRootView.findViewById(R.id.fab_maint_add);
         RecyclerView rvMaintenance = mMainRootView.findViewById(R.id.rv_maintenance);
         rvMaintenance.setLayoutManager(new LinearLayoutManager(this));
@@ -3218,6 +3240,24 @@ public class MainActivity extends PluginManager
                                 updateMaintenanceAlertBanner(false);
                             }
                         });
+            }
+        });
+
+        btnExportBackup.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                exportMaintenanceBackup();
+            }
+        });
+
+        btnImportBackup.setOnClickListener(new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                launchImportMaintenanceBackup();
             }
         });
 
@@ -3453,6 +3493,118 @@ public class MainActivity extends PluginManager
         }
 
         mMaintenanceAdapter.updateData(mMaintenanceRepo.getSortedItems(now), odo);
+    }
+
+    private void exportMaintenanceBackup()
+    {
+        if (mMaintenanceRepo == null) return;
+        String fileName = "androbd_maintenance_" + FileHelper.getFileName() + ".json";
+
+        // If user configured a custom SAF folder in Settings, save directly there
+        StorageHelper.CreatedDocument safDoc = StorageHelper.createFileInSavedDir(
+                this,
+                "application/json",
+                fileName);
+        if (safDoc != null)
+        {
+            try (OutputStream os = safDoc.outputStream)
+            {
+                os.write(mMaintenanceRepo.exportToJsonString().getBytes(StandardCharsets.UTF_8));
+                os.flush();
+                Toast.makeText(
+                        this,
+                        getString(R.string.maint_backup_exported_to, safDoc.displayLocation),
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            catch (Exception ex)
+            {
+                log.log(Level.WARNING, "Failed to export maintenance backup to SAF folder", ex);
+            }
+        }
+
+        // Otherwise let the user pick a destination file via ACTION_CREATE_DOCUMENT
+        try
+        {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE, fileName);
+            startActivityForResult(intent, REQUEST_EXPORT_MAINT_BACKUP);
+        }
+        catch (Exception ex)
+        {
+            log.log(Level.WARNING, "Unable to launch ACTION_CREATE_DOCUMENT", ex);
+            Toast.makeText(this, R.string.maint_backup_error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void writeMaintenanceBackupToUri(Uri targetUri)
+    {
+        if (mMaintenanceRepo == null || targetUri == null) return;
+        try (OutputStream os = getContentResolver().openOutputStream(targetUri, "w"))
+        {
+            if (os == null)
+            {
+                throw new IOException("Cannot open output stream");
+            }
+            os.write(mMaintenanceRepo.exportToJsonString().getBytes(StandardCharsets.UTF_8));
+            os.flush();
+            Toast.makeText(this, R.string.maint_backup_exported, Toast.LENGTH_LONG).show();
+        }
+        catch (Exception ex)
+        {
+            log.log(Level.WARNING, "Failed to write maintenance backup", ex);
+            Toast.makeText(this, R.string.maint_backup_error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void launchImportMaintenanceBackup()
+    {
+        try
+        {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                    new String[]{"application/json", "text/plain", "application/octet-stream"});
+            startActivityForResult(intent, REQUEST_IMPORT_MAINT_BACKUP);
+        }
+        catch (Exception ex)
+        {
+            log.log(Level.WARNING, "Unable to launch ACTION_OPEN_DOCUMENT", ex);
+            Toast.makeText(this, R.string.maint_backup_error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void importMaintenanceBackupFromUri(Uri sourceUri)
+    {
+        if (mMaintenanceRepo == null || sourceUri == null) return;
+        try (InputStream is = getContentResolver().openInputStream(sourceUri))
+        {
+            if (is == null)
+            {
+                throw new IOException("Cannot open input stream");
+            }
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8)))
+            {
+                String line;
+                while ((line = reader.readLine()) != null)
+                {
+                    sb.append(line).append('\n');
+                }
+            }
+            int count = mMaintenanceRepo.importFromJsonString(sb.toString());
+            refreshMaintenanceUi();
+            updateMaintenanceAlertBanner(false);
+            Toast.makeText(this, getString(R.string.maint_backup_imported, count), Toast.LENGTH_LONG).show();
+        }
+        catch (Exception ex)
+        {
+            log.log(Level.WARNING, "Failed to import maintenance backup", ex);
+            Toast.makeText(this, R.string.maint_backup_error, Toast.LENGTH_LONG).show();
+        }
     }
 
     /**

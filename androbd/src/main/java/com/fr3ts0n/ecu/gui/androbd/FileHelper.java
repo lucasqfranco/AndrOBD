@@ -140,44 +140,61 @@ class FileHelper
 	{
 		File outFile;
 
-		// ensure the path is created
-		//noinspection ResultOfMethodCallIgnored
-		new File(mPath).mkdirs();
-		outFile = new File(mFileName);
-
 		// prevent data updates for saving period
 		ObdItemAdapter.allowDataUpdates = false;
 
 		try
 		{
-			try {
-				Looper.prepare();
-			} catch (Exception e) {
-				// ignore
+			String displayName = new File(mFileName).getName();
+			StorageHelper.CreatedDocument safDoc = StorageHelper.createFileInSavedDir(
+					context,
+					"application/octet-stream",
+					displayName);
+
+			String savedLocation;
+			if (safDoc != null)
+			{
+				try (ObjectOutputStream oStr = new ObjectOutputStream(safDoc.outputStream))
+				{
+					oStr.writeInt(elm.getService());
+					oStr.writeObject(ObdProt.PidPvs);
+					oStr.writeObject(ObdProt.VidPvs);
+					oStr.writeObject(ObdProt.tCodes);
+					oStr.writeObject(MainActivity.mPluginPvs);
+					oStr.flush();
+				}
+				savedLocation = safDoc.displayLocation;
 			}
-			outFile.createNewFile();
-			FileOutputStream fStr = new FileOutputStream(outFile);
-			ObjectOutputStream oStr = new ObjectOutputStream(fStr);
-			oStr.writeInt(elm.getService());
-			oStr.writeObject(ObdProt.PidPvs);
-			oStr.writeObject(ObdProt.VidPvs);
-			oStr.writeObject(ObdProt.tCodes);
-			oStr.writeObject(MainActivity.mPluginPvs);
+			else
+			{
+				// fallback to default app directory
+				//noinspection ResultOfMethodCallIgnored
+				new File(mPath).mkdirs();
+				outFile = new File(mFileName);
+				outFile.createNewFile();
+				try (FileOutputStream fStr = new FileOutputStream(outFile);
+				     ObjectOutputStream oStr = new ObjectOutputStream(fStr))
+				{
+					oStr.writeInt(elm.getService());
+					oStr.writeObject(ObdProt.PidPvs);
+					oStr.writeObject(ObdProt.VidPvs);
+					oStr.writeObject(ObdProt.tCodes);
+					oStr.writeObject(MainActivity.mPluginPvs);
+					oStr.flush();
+				}
+				savedLocation = mPath;
+			}
 
-			oStr.close();
-			fStr.close();
-
-			@SuppressLint("DefaultLocale")
-			String msg = String.format("%s %d Bytes to %s",
+			final String msg = String.format("%s: %s",
 				context.getString(R.string.saved),
-				outFile.length(),
-				mPath);
+				savedLocation);
 			log.info(msg);
-			Toast.makeText(context, msg, Toast.LENGTH_SHORT).show();
+			mainHandler.post(() -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show());
 		} catch (Exception e)
 		{
-			Toast.makeText(context, e.toString(), Toast.LENGTH_SHORT).show();
-			e.printStackTrace();
+			final String err = e.toString();
+			mainHandler.post(() -> Toast.makeText(context, err, Toast.LENGTH_SHORT).show());
+			log.log(Level.WARNING, "Failed to save OBD data", e);
 		}
 
 		// we are done saving, allow data updates again

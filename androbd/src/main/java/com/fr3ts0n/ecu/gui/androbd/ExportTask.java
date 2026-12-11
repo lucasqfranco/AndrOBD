@@ -34,9 +34,13 @@ import androidx.core.content.FileProvider;
 import org.achartengine.model.XYMultipleSeriesDataset;
 import org.achartengine.model.XYSeries;
 
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -71,15 +75,19 @@ class ExportTask extends AsyncTask<XYMultipleSeriesDataset, Integer, String>
 	private final SharedPreferences prefs;
 
 	// file name to be saved
-    private final String path;
+	private final String path;
 	private final String fileName;
+	private final String baseFileName;
+	private Uri exportedUri = null;
+	private String exportedDisplayLocation = null;
 
 	public ExportTask(Activity activity)
 	{
 		this.activity = activity;
-        path = FileHelper.getPath(activity).concat(File.separator+"csv");
-		fileName = path.concat(File.separator+FileHelper.getFileName()
-                       .concat(".csv"));
+		baseFileName = FileHelper.getFileName().concat(".csv");
+		path = FileHelper.getPath(activity).concat(File.separator + "csv");
+		fileName = path.concat(File.separator + baseFileName);
+		exportedDisplayLocation = fileName;
 
 		// get preferences
 		prefs = PreferenceManager.getDefaultSharedPreferences(activity);
@@ -113,12 +121,27 @@ class ExportTask extends AsyncTask<XYMultipleSeriesDataset, Integer, String>
 			}
 		}
 		
-		//noinspection ResultOfMethodCallIgnored
-		new File(path).mkdirs();
-		FileWriter writer;
+		Writer writer = null;
 		try
 		{
-			writer = new FileWriter(new File(fileName));
+			StorageHelper.CreatedDocument safDoc = StorageHelper.createFileInSavedDir(
+					activity,
+					"text/csv",
+					baseFileName);
+			if (safDoc != null)
+			{
+				exportedUri = safDoc.uri;
+				exportedDisplayLocation = safDoc.displayLocation;
+				writer = new BufferedWriter(new OutputStreamWriter(safDoc.outputStream, StandardCharsets.UTF_8));
+			}
+			else
+			{
+				//noinspection ResultOfMethodCallIgnored
+				new File(path).mkdirs();
+				exportedUri = null;
+				exportedDisplayLocation = fileName;
+				writer = new FileWriter(new File(fileName));
+			}
 
 			// create header line
 			writer.append(quoteStringIfNeeded(activity.getString(R.string.time)));
@@ -179,21 +202,24 @@ class ExportTask extends AsyncTask<XYMultipleSeriesDataset, Integer, String>
 		activity.setProgressBarVisibility(false);
 
 		// show saved message
-		String msg = String.format("CSV %s to %s",
+		String targetLocation = exportedDisplayLocation != null ? exportedDisplayLocation : fileName;
+		String msg = String.format("CSV %s: %s",
 								   activity.getString(R.string.saved),
-								   fileName);
+								   targetLocation);
 		log.log(Level.INFO, msg);
 		Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
 
 		// if export file should be sent immediately ...
 		if(prefs.getBoolean(OPT_SEND_EXPORT, false))
 		{
-			Uri uri = FileProvider.getUriForFile(activity,
-					activity.getPackageName() + ".provider",
-					new File(fileName));
-// allow sending the generated file ...
+			Uri uri = exportedUri != null
+					? exportedUri
+					: FileProvider.getUriForFile(activity,
+							activity.getPackageName() + ".provider",
+							new File(fileName));
+			// allow sending the generated file ...
 			Intent sendIntent = new Intent(Intent.ACTION_SEND);
-			sendIntent.setType("*/*");
+			sendIntent.setType("text/csv");
 			sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
 			sendIntent.addFlags(FLAG_GRANT_READ_URI_PERMISSION);
 			activity.startActivity(

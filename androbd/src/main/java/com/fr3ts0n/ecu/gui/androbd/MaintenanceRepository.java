@@ -201,6 +201,56 @@ public class MaintenanceRepository
         }
     }
 
+    /**
+     * Serializes the entire maintenance dataset (odometer + items) to pretty JSON for backup.
+     */
+    public synchronized String exportToJsonString() throws JSONException
+    {
+        JSONObject root = new JSONObject();
+        root.put("currentOdometerKm", currentOdometerKm);
+        JSONArray array = new JSONArray();
+        for (MaintenanceItem item : items)
+        {
+            array.put(item.toJson());
+        }
+        root.put("items", array);
+        return root.toString(2);
+    }
+
+    /**
+     * Restores maintenance dataset (odometer + items) from a JSON backup string.
+     *
+     * @return number of maintenance items restored
+     */
+    public synchronized int importFromJsonString(String jsonContent) throws JSONException
+    {
+        if (jsonContent == null || jsonContent.trim().isEmpty())
+        {
+            throw new JSONException("Empty backup content");
+        }
+        JSONObject root = new JSONObject(jsonContent);
+        JSONArray array = root.getJSONArray("items");
+        List<MaintenanceItem> parsed = new ArrayList<>();
+        for (int i = 0; i < array.length(); i++)
+        {
+            JSONObject obj = array.optJSONObject(i);
+            if (obj != null)
+            {
+                parsed.add(MaintenanceItem.fromJson(obj));
+            }
+        }
+        double importedOdo = root.optDouble("currentOdometerKm", currentOdometerKm);
+        if (!Double.isNaN(importedOdo) && !Double.isInfinite(importedOdo) && importedOdo >= 0.0)
+        {
+            currentOdometerKm = importedOdo;
+        }
+        pendingEstimatedDeltaKm = 0.0;
+        items.clear();
+        items.addAll(parsed);
+        save();
+        return items.size();
+    }
+
     private synchronized void load()
     {
         items.clear();

@@ -466,4 +466,18 @@ period of time while the ECU recalibrates itself.
     <string name="maint_default_timing_belt_notes">Belt, tensioner and water pump</string>
     <string name="maint_default_cng_inspection">CNG annual sticker &amp; inspection</string>
     <string name="maint_default_cng_inspection_notes">Annual CNG inspection and hose check</string>
+
+    <!-- Custom Save Folder (SAF) & Maintenance Backup -->
+    <string name="custom_save_dir_title">Save / export folder</string>
+    <string name="custom_save_dir_default">Default (app internal folder)</string>
+    <string name="custom_save_dir_choose">Choose folder</string>
+    <string name="custom_save_dir_reset">Reset to default</string>
+    <string name="custom_save_dir_saved">Export folder updated</string>
+    <string name="custom_save_dir_reset_done">Reverted to default folder</string>
+    <string name="maint_backup_export">Export backup</string>
+    <string name="maint_backup_import">Import backup</string>
+    <string name="maint_backup_exported">Maintenance backup exported</string>
+    <string name="maint_backup_exported_to">Backup saved to %1$s</string>
+    <string name="maint_backup_imported">Restored %1$d maintenance item(s)</string>
+    <string name="maint_backup_error">Could not process backup file</string>
 </resources>
