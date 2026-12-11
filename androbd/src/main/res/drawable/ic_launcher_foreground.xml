@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Background gauge track (260 deg sweep around center 54,52 r=22) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#253A4E"
+        android:strokeWidth="4.8"
+        android:strokeLineCap="round"
+        android:pathData="M 37.1,66.1 A 22,22 0 1,1 70.9,66.1" />
+
+    <!-- Active telemetry cyan arc (bottom-left to upper-right) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="4.8"
+        android:strokeLineCap="round"
+        android:pathData="M 37.1,66.1 A 22,22 0 1,1 72.0,39.4" />
+
+    <!-- Performance / Eco green zone arc (right side) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E676"
+        android:strokeWidth="4.8"
+        android:strokeLineCap="round"
+        android:pathData="M 74.2,43.3 A 22,22 0 0,1 70.9,66.1" />
+
+    <!-- Minimalist gauge tick marks -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#80DEEA"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M 54,34.5 L 54,37.5 M 37.5,52 L 40.5,52 M 70.5,52 L 67.5,52 M 42.3,40.3 L 44.4,42.4" />
+
+    <!-- Tapered tachometer needle -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M 52.4,50.5 L 68.5,39.2 L 55.6,53.7 Z" />
+
+    <!-- Needle center hub -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M 54,47.8 A 4.2,4.2 0 1,0 54,56.2 A 4.2,4.2 0 1,0 54,47.8 Z" />
+    <path
+        android:fillColor="#0B1622"
+        android:pathData="M 54,50.2 A 1.8,1.8 0 1,0 54,53.8 A 1.8,1.8 0 1,0 54,50.2 Z" />
+
+    <!-- OBD-II 16-pin trapezoid connector emblem -->
+    <path
+        android:fillColor="#2200E676"
+        android:strokeColor="#00E676"
+        android:strokeWidth="2.2"
+        android:strokeLineJoin="round"
+        android:pathData="M 41.5,66.5 L 66.5,66.5 L 64.0,77.5 L 44.0,77.5 Z" />
+
+    <!-- Minimalist OBD connector pins (2 rows) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E0F7FA"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M 46.5,70.2 L 46.6,70.2 M 51.5,70.2 L 51.6,70.2 M 56.5,70.2 L 56.6,70.2 M 61.5,70.2 L 61.6,70.2 M 48.0,74.0 L 48.1,74.0 M 54.0,74.0 L 54.1,74.0 M 60.0,74.0 L 60.1,74.0" />
+
+</vector>
